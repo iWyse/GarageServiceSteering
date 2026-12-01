@@ -6,6 +6,7 @@ import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import db from './db.js';
+import * as newApi from './new-api.js';
 
 // Логин и пароль владельца не хранятся в коде — читаются из .env (см.
 // .env.example), который в git не попадает (.gitignore). Так секреты не
@@ -319,14 +320,18 @@ function normalizeArticleKey(s) {
 }
 
 // Оповещение в «Заметках» (срочная заметка), что запчасть на складе закончилась.
+// Только для позиций с категорией: «Без категории» и «Новые» (пришли из
+// Профит-Лиги, ещё не занесены на склад) — разовые, перезаказывать их не нужно.
 function notifyStockOut(it) {
+  const hasCategory = it.category_id && db.prepare('SELECT 1 FROM warehouse_categories WHERE id = ?').get(it.category_id);
+  if (!hasCategory || it.is_new) return;
   const label = [it.name, it.article ? `(${it.article})` : ''].filter(Boolean).join(' ');
   createStaffNote({ text: `Закончилась запчасть на складе: ${label}. Нужно заказать.`, tag: 'urgent' });
 }
 
 function writeOffWarehouse(parts) {
   const written = [];
-  const items = db.prepare('SELECT id, name, article, qty, category_id, pl_key FROM warehouse_items ORDER BY id').all();
+  const items = db.prepare('SELECT id, name, article, qty, category_id, is_new, pl_key FROM warehouse_items ORDER BY id').all();
   const touched = new Set();
   for (const p of normalizeRepairItems(parts)) {
     if (p.included === false) continue;
@@ -1192,7 +1197,7 @@ function deleteAppointment(id) {
 // ---------- Static files ----------
 function serveStatic(req, res) {
   let reqPath = decodeURIComponent(req.url.split('?')[0]);
-  if (reqPath === '/') reqPath = '/index.html';
+  if (reqPath === '/') reqPath = '/new.html';
   const filePath = path.join(PUBLIC_DIR, reqPath);
   if (!filePath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
@@ -1215,19 +1220,29 @@ function serveStatic(req, res) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const { pathname } = url;
+  newApi.track(req, res, pathname); // сообщает новой версии сайта о любом сохранении
 
   try {
     // Auth
     if (pathname === '/api/login' && req.method === 'POST') {
       const body = await readBody(req);
+      // Защита от подбора пароля: ограничение неверных попыток с одного адреса.
+      if (newApi.loginBlocked(req)) {
+        return sendJSON(res, 429, { error: 'Слишком много неверных попыток. Попробуйте через 15 минут' });
+      }
       const phoneOk = normalizeRuPhoneDigits(body.phone) === normalizeRuPhoneDigits(OWNER_PHONE);
       const passOk = (body.password || '') === OWNER_PASSWORD;
-      if (!phoneOk || !passOk) {
+      // Основной аккаунт — из .env, остальные добавляются в «Настройках» новой версии.
+      const account = phoneOk ? null : newApi.findAccount(normalizeRuPhoneDigits(body.phone), body.password);
+      if (!(phoneOk && passOk) && !account) {
+        newApi.loginFailed(req);
         return sendJSON(res, 401, { error: 'Неверный логин или пароль' });
       }
+      newApi.loginSucceeded(req);
       const token = crypto.randomUUID();
       sessions.add(token);
       db.prepare('INSERT INTO sessions (token, kind) VALUES (?, ?)').run(token, 'owner');
+      if (account) newApi.bindSession(token, account.id);
       res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax`);
       return sendJSON(res, 200, { ok: true });
     }
@@ -1236,6 +1251,7 @@ const server = http.createServer(async (req, res) => {
       if (token) {
         sessions.delete(token);
         db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+        newApi.unbindSession(token);
       }
       res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0`);
       return sendJSON(res, 200, { ok: true });
@@ -1279,7 +1295,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/client/me' && req.method === 'GET') {
       const vin = getClientVin(req);
       if (!vin) return sendJSON(res, 401, { error: 'Требуется авторизация' });
-      return sendJSON(res, 200, getClientProfile(vin));
+      return sendJSON(res, 200, newApi.clientView(getClientProfile(vin)));
     }
     if (pathname === '/api/client/car' && req.method === 'PUT') {
       const currentVin = getClientVin(req);
@@ -1308,7 +1324,7 @@ const server = http.createServer(async (req, res) => {
           message: 'Новый клиент зарегистрировался в кабинете и указал свои данные — нужно завести карточку в базе.',
         });
       }
-      return sendJSON(res, 200, savedProfile);
+      return sendJSON(res, 200, newApi.clientView(savedProfile));
     }
     if (pathname === '/api/client/requests' && req.method === 'GET') {
       const vin = getClientVin(req);
@@ -1332,6 +1348,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith('/api/') && !isAuthenticated(req)) {
       return sendJSON(res, 401, { error: 'Требуется авторизация' });
     }
+
+    // API новой версии сайта (public/new.html)
+    const accounts = {
+      token: parseCookies(req)[SESSION_COOKIE],
+      mainPhone: normalizeRuPhoneDigits(OWNER_PHONE),
+      normalizePhone: normalizeRuPhoneDigits,
+      sessions,
+    };
+    if (await newApi.handle(req, res, pathname, { readBody, sendJSON, accounts })) return;
 
     // Clients
     if (pathname === '/api/clients' && req.method === 'GET') {
@@ -1703,6 +1728,9 @@ const server = http.createServer(async (req, res) => {
         const copy = new DatabaseSync(tmpFile);
         try {
           copy.exec('DELETE FROM sessions');
+          // Аккаунтов и их входов в копии тоже быть не должно.
+          copy.exec('DELETE FROM v2_account_sessions');
+          copy.exec('DELETE FROM v2_accounts');
           copy.exec('VACUUM');
         } finally {
           copy.close();
@@ -1730,6 +1758,13 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 404, { error: 'Не найдено' });
     }
 
+    if (newApi.serveLogos(req, res, pathname, PUBLIC_DIR)) return;
+    // Рабочий интерфейс — только после входа владельца, остальным — вход и кабинет клиента.
+    // «/» — основная (новая) версия, «/old» — старая, её открывают кнопкой в «Настройках».
+    if (pathname === '/' || pathname === '/index.html' || pathname === '/old') {
+      if (!isAuthenticated(req)) req.url = '/enter.html';
+      else req.url = pathname === '/old' ? '/index.html' : '/';
+    }
     return serveStatic(req, res);
   } catch (err) {
     console.error(err);

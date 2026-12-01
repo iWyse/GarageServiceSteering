@@ -66,6 +66,9 @@
 
 <div id="appRoot" class="hidden">
 
+<!-- Старая версия (/old). Основная — new.html, она открывается по адресу / и работает с той же базой -->
+<div class="new-version-bar"><a class="btn-primary new-version-btn" href="/">Новая версия</a></div>
+
 <header class="topbar">
   <div class="brand">
     <span class="brand-mark" aria-hidden="true">
@@ -1115,5 +1118,7 @@
 
 <div id="photoViewer" class="photo-viewer hidden" role="dialog" aria-label="Просмотр фото"><img id="photoViewerImg" alt=""></div>
 <script src="app.js"></script>
+<!-- Вход и кабинет клиента теперь на отдельной странице (enter.html) -->
+<script>showLogin = () => location.replace('/');</script>
 </body>
 </html>

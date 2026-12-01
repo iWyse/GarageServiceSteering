@@ -4885,7 +4885,6 @@ document.getElementById('warehouseSearch').addEventListener('input', renderWareh
 warehouseForm.elements.price.addEventListener('input', updateWarehouseClientPrice);
 
 // Загрузка пришедших позиций из Профит-Лиги (с выбранной даты).
-document.getElementById('warehousePlSince').value = `${new Date().getFullYear()}-11-10`;
 document.getElementById('warehousePlBtn').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   const since = document.getElementById('warehousePlSince').value;
