@@ -1076,17 +1076,20 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   .top-add{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:auto;padding:0;border:0;border-radius:var(--r);background:var(--accent);color:var(--accent-ink)}
   .top-add svg{width:24px;height:24px}
 }
-/* заказ и запись ремонта на телефоне: два ряда кнопок, «Сохранить» справа внизу */
+/* заказ и запись ремонта на телефоне: сверху «Заказ-наряд» и перенос, снизу «Удалить» и «Сохранить» */
 @media (max-width:820px){
   .dlg-f:has(>#eSave){display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
   .dlg-f:has(>#eSave)>.grow{display:none}
   .dlg-f:has(>#eSave)>.btn{width:100%;min-height:44px;padding-left:10px;padding-right:10px;align-self:stretch!important;white-space:normal}
   .dlg-f>#eDel,.dlg-f>#eDoc{white-space:nowrap!important}
-  .dlg-f>#eDel{grid-area:1/1}
+  .dlg-f>#eDoc{grid-area:1/1}
   .dlg-f>#eToC,.dlg-f>#eToQ{grid-area:1/2}
-  .dlg-f:not(:has(>#eDel:not([hidden])))>#eToC{grid-area:1/1/auto/-1}
-  .dlg-f>#eDoc{grid-area:2/1}
+  .dlg-f>#eDel{grid-area:2/1}
   .dlg-f>#eSave{grid-area:2/2}
+  /* новый заказ: удалять нечего, «Сохранить» во всю ширину */
+  .dlg-f:not(:has(>#eDel:not([hidden])))>#eSave{grid-area:2/1/auto/-1}
+  /* новая запись ремонта: только две кнопки, они в одном ряду */
+  .dlg-f:has(>#eToQ[hidden])>#eSave{grid-area:1/2}
 }
 /* «Заказы»: список вместо кнопок и метла */
 .q-tools .sel{min-width:220px;max-width:100%}
@@ -1434,25 +1437,29 @@ const ICON_GEAR=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" ari
 const CLIENT_MARKUP=1.3;
 const clientPrice=p=>Math.ceil(Math.round((+p||0)*CLIENT_MARKUP*100)/100/100)*100;
 const clientPriceText=p=>+p>0?fmtMoney(clientPrice(p)):"—";
+/* «Новые запчасти» — загруженные из Профит-Лиги и ещё не разобранные (метка «Новая», категории нет).
+   В базе такой категории нет: там это позиции без категории, поэтому все правила для них прежние */
+const NEW_GROUP="Новые запчасти",NO_CAT="Без категории";
+const catOf=s=>s.cat||(s.is_new?NEW_GROUP:NO_CAT);
 function vWarehouse(){
   const q=norm(ui.wq);
-  const count=c=>c==="Все"?S.warehouse.length:S.warehouse.filter(s=>(s.cat||"Без категории")===c).length;
-  const cats=["Все",...S.whCats,...(S.warehouse.some(s=>!s.cat)?["Без категории"]:[])];
+  const count=c=>c==="Все"?S.warehouse.length:S.warehouse.filter(s=>catOf(s)===c).length;
+  const cats=[...new Set(["Все",...(S.warehouse.some(s=>catOf(s)===NEW_GROUP)?[NEW_GROUP]:[]),...S.whCats,...(S.warehouse.some(s=>catOf(s)===NO_CAT)?[NO_CAT]:[])])];
   if(!cats.includes(ui.wcat))ui.wcat="Все";
-  const list=S.warehouse.filter(s=>(ui.wcat==="Все"||(s.cat||"Без категории")===ui.wcat)&&(!q||norm(s.name+s.brand+s.article+s.fits+s.loc).includes(q)));
-  const groups=ui.wcat==="Все"?[...new Set(list.map(s=>s.cat||"Без категории"))]:[ui.wcat];
+  const list=S.warehouse.filter(s=>(ui.wcat==="Все"||catOf(s)===ui.wcat)&&(!q||norm(s.name+s.brand+s.article+s.fits+s.loc).includes(q)));
+  const groups=ui.wcat==="Все"?[...new Set(list.map(catOf))].sort((a,b)=>(b===NEW_GROUP)-(a===NEW_GROUP)):[ui.wcat];
   const nw=S.warehouse.filter(s=>s.is_new).length;
   const qtyCls=s=>s.qty===0?"qty-zero":s.qty<2?"qty-low":"";
   return head("Склад",`${S.warehouse.length} позиций${nw?` · ${nw} новых ждут разбора`:""}`,`<button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plImport" title="Загрузить из Профит-Лиги" aria-label="Загрузить из Профит-Лиги"><svg aria-hidden="true"><use href="#i-broom"/></svg></button><button class="btn ghost" type="button" data-act="stockLog">Журнал</button><button class="iconbtn" type="button" data-act="whCats" title="Категории склада" aria-label="Категории склада">${ICON_GEAR}</button><button class="btn" type="button" data-act="newWh">+ На склад</button>`)+
   `<div class="toolbar wh-tools"><input id="wq" class="inp" type="search" placeholder="Поиск по складу: название, фирма, артикул" value="${esc(ui.wq)}" aria-label="Поиск по складу"><select id="wcatSel" class="sel" aria-label="Категория">${cats.map(c=>`<option value="${esc(c)}" ${ui.wcat===c?"selected":""}>${c==="Все"?"Все категории":esc(c)} · ${count(c)}</option>`).join("")}</select></div>
-  ${freshItems().length?`<button type="button" class="btn danger wh-clean" data-act="whClean">Удалить новые без категории · ${freshItems().length}</button>`:""}
+  ${freshItems().length?`<button type="button" class="btn danger wh-clean" data-act="whClean">Удалить новые запчасти · ${freshItems().length}</button>`:""}
   ${list.length?"":`<div class="empty panel">${S.warehouse.length?"Ничего не нашли. Измените поиск или категорию.":"На складе пока ничего нет. Добавьте первую запчасть — кнопка выше."}</div>`}
-  <div class="wh-m">${groups.map(g=>`${ui.wcat==="Все"?`<h3 class="wh-group">${esc(g)}</h3>`:""}${list.filter(s=>(s.cat||"Без категории")===g).map(s=>`<div class="wh-card" data-act="wh" data-id="${s.id}" role="button" tabindex="0">
+  <div class="wh-m">${groups.map(g=>`${ui.wcat==="Все"?`<h3 class="wh-group">${esc(g)}</h3>`:""}${list.filter(s=>catOf(s)===g).map(s=>`<div class="wh-card" data-act="wh" data-id="${s.id}" role="button" tabindex="0">
     <div class="wh-top"><b>${esc(s.name)}</b>${s.is_new?'<span class="new-badge">Новая</span>':""}</div>
     ${s.fits?`<div class="sub">Подходит: ${lt(s.fits)}</div>`:""}${s.note?`<div class="sub">${lt(s.note)}</div>`:""}
     <div class="wh-bottom"><span class="sub">${esc(s.brand)}</span>${s.article?`<span class="art ${s.qty>0?"instock":""}">${esc(s.article)}</span>${copyBtn(s.article)}`:""}<span class="wh-qty num ${qtyCls(s)}">${s.qty} шт</span></div><div class="wh-prices"><span><span class="sub">Цена</span><b class="num nw base-price">${fmtMoney(s.price)}</b></span><span><span class="sub">Для клиента</span><b class="num nw cl-price">${clientPriceText(s.price)}</b></span></div></div>`).join("")}`).join("")}</div>
   ${list.length?`<section class="panel wh-d"><div class="tbl-wrap"><table><thead><tr><th>Название</th><th>Фирма</th><th>Артикул</th><th class="right">Кол-во</th><th class="right">Цена</th><th class="right">Для клиента</th></tr></thead><tbody>
-  ${groups.map(g=>`${ui.wcat==="Все"?`<tr class="group-row"><td colspan="6">${esc(g)}</td></tr>`:""}${list.filter(s=>(s.cat||"Без категории")===g).map(s=>`<tr class="click" data-act="wh" data-id="${s.id}"><td><b>${esc(s.name)}</b> ${s.is_new?'<span class="new-badge">Новая</span>':""}${s.fits?`<div class="sub">Подходит: ${lt(s.fits)}</div>`:""}${s.note?`<div class="sub">${lt(s.note)}</div>`:""}</td><td>${esc(s.brand)}</td><td style="white-space:nowrap"><span class="art ${s.qty>0?"instock":""}">${esc(s.article)}</span>${copyBtn(s.article)}</td><td class="right num ${qtyCls(s)}">${s.qty} шт</td><td class="right num nw base-price">${fmtMoney(s.price)}</td><td class="right num nw cl-price">${clientPriceText(s.price)}</td></tr>`).join("")}`).join("")}
+  ${groups.map(g=>`${ui.wcat==="Все"?`<tr class="group-row"><td colspan="6">${esc(g)}</td></tr>`:""}${list.filter(s=>catOf(s)===g).map(s=>`<tr class="click" data-act="wh" data-id="${s.id}"><td><b>${esc(s.name)}</b> ${s.is_new?'<span class="new-badge">Новая</span>':""}${s.fits?`<div class="sub">Подходит: ${lt(s.fits)}</div>`:""}${s.note?`<div class="sub">${lt(s.note)}</div>`:""}</td><td>${esc(s.brand)}</td><td style="white-space:nowrap"><span class="art ${s.qty>0?"instock":""}">${esc(s.article)}</span>${copyBtn(s.article)}</td><td class="right num ${qtyCls(s)}">${s.qty} шт</td><td class="right num nw base-price">${fmtMoney(s.price)}</td><td class="right num nw cl-price">${clientPriceText(s.price)}</td></tr>`).join("")}`).join("")}
   </tbody></table></div></section>`:""}`;
 }
 
@@ -1917,7 +1924,6 @@ function editor(d,mode,orig,opts={}){
   const head=mode==="queue"?`<div class="repair-rows-header repair-rows-header-supply" aria-hidden="true"><span></span><span>Название</span><span>Цена</span><span>Кол-во</span><span>Фирма</span><span>Артикул</span><span>Поставщик</span><span></span><span></span><span></span></div>`
     :`<div class="repair-rows-header" aria-hidden="true"><span></span><span>Название</span><span>Цена</span><span>Кол-во</span><span>Фирма</span><span>Артикул</span><span>Поставщик</span><span></span></div>`;
   const body=`<form onsubmit="return false" class="repair-form">
-   <button type="button" class="btn ghost" id="eDoc" style="align-self:flex-start">Заказ-наряд</button>
    ${c?`<div class="sub">${[hasName(c)||!carLine(c)?esc(cTitle(c)):"",carHtml(c)].filter(Boolean).join(" · ")} ${plate(c.plate)}</div>`:""}
    ${clientBlock}
    ${F("title","Заголовок",d.title,{ph:"Например: ТО-1, ремонт рулевой рейки…",filter:"cap"})}
@@ -1942,7 +1948,7 @@ function editor(d,mode,orig,opts={}){
    <div class="repair-total-row"><span>Итоговая сумма</span><strong id="tSum"></strong></div>
    ${F("notes",mode==="repair"?"Рекомендации":"Заметки",d.notes,{type:"textarea",filter:"cap",ph:"Например: заменить тормозную жидкость, проверить сальники…"})}
   </form>`;
-  const foot=`${isNew&&mode==="queue"?"":`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>`}${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button class="btn" type="button" id="eSave">Сохранить</button>`;
+  const foot=`${isNew&&mode==="queue"?"":`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>`}${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><button class="btn" type="button" id="eSave">Сохранить</button>`;
   openLayer({title,sub:mode==="queue"?`<span id="qp">${qPill(d)}</span>`:"",body,foot,wide:true,guard:true,cls:mode==="queue"?"dlg-queue":"",onMount:(el,L)=>{
     const pRows=el.querySelector("#pRows"),wRows=el.querySelector("#wRows"),kitSel=el.querySelector("#kitSel");
     const fillKits=()=>{kitSel.innerHTML=`<option value="">— вставить готовую сборку —</option>${S.kits.map((k,i)=>`<option value="${i}">${esc(k.name)}</option>`).join("")}`};fillKits();L.refresh=fillKits;
@@ -2028,11 +2034,6 @@ function editor(d,mode,orig,opts={}){
       saved=snap();el.querySelector(".dlg-h h3").textContent="Запись ремонта";
       el.querySelector("#eDel").hidden=el.querySelector("#eToQ").hidden=false;
       commit();toast("Запись ремонта сохранена"+stockMsg)};
-    /* «Заказ-наряд» стоит внизу рядом с «Сохранить»: в записи ремонта всегда, в заказе — на телефоне */
-    const docBtn=el.querySelector("#eDoc"),docHome=document.createComment(""),phone=matchMedia("(max-width:820px)");
-    docBtn.before(docHome);
-    const placeDoc=()=>mode==="repair"||phone.matches?el.querySelector("#eSave").before(docBtn):docHome.after(docBtn);
-    placeDoc();phone.addEventListener("change",placeDoc);L.onClose=()=>phone.removeEventListener("change",placeDoc);
     el.querySelector("#eDoc").onclick=()=>{if(!valid())return;const x=cleaned();orderDoc(x,mode,{onReport:(date,finals)=>{store();addToReport(orig,mode,date,finals)}})};
     const del=el.querySelector("#eDel");if(del)del.onclick=()=>mode==="repair"
       ?confirmRelease("Удалить эту запись ремонта из истории клиента?","Удалить",orig,()=>{const t=orig.stock_use&&S.repairs.find(x=>x!==orig&&x.job&&x.job===orig.job&&!x.stock_use);if(t)t.stock_use=orig.stock_use;S.repairs=S.repairs.filter(x=>x!==orig);closeTop(true);commit()},"Запись удалена")
@@ -2149,6 +2150,31 @@ function stockTake(w,n,reason){
     else noteZero(w);
   }
   return take;
+}
+
+/* ---------- удалённые приходы Профит-Лиги ----------
+   Сервер помнит каждый обработанный приход (plSeen), чтобы не посчитать его дважды. Если запчасть удалили
+   вручную и ни разу не использовали, приход забываем: его можно загрузить снова. Израсходованные не забываем. */
+const itemUsed=id=>S.repairs.some(r=>Object.values(r.stock_use||{}).some(u=>(u.out||[]).some(o=>o.id===id&&o.qty>0)))
+  ||S.stockLog.reduce((n,m)=>m.item===id&&/^(Списано|Возврат)/.test(m.reason||"")?n+m.delta:n,0)<0;
+/* старая версия списывает без журнала: смотрим ремонты с этим артикулом не раньше дня прихода */
+const usedInOld=(article,at)=>{const k=artKey(article),day=at?iso(new Date(at)):"";return!!(k&&day)&&S.repairs.some(r=>r.stock_legacy&&(r.date||"")>=day&&shown(r.parts).some(p=>artKey(p.article)===k))};
+const plCredited=key=>[...S.queue,...S.queueArchive].some(o=>(o.parts||[]).some(p=>p.stockIn?.plKey===key));
+function plRelease(w){
+  const key=w.plKey;if(!key||/^old:/.test(key)||plCredited(key)||itemUsed(w.id))return;
+  const first=S.stockLog.filter(m=>m.item===w.id&&/^Новая позиция: Профит-Лига/.test(m.reason||"")).at(-1);
+  if(!usedInOld(w.article,first?.at))delete S.plSeen[key];
+}
+/* то же для удалённых раньше: по журналу позиция пришла из Профит-Лиги, её уже нет, и её не использовали */
+function plForgotten(){
+  const here=new Set(S.warehouse.map(w=>w.plKey).filter(Boolean)),ids=new Set(S.warehouse.map(w=>w.id));
+  return Object.keys(S.plSeen).filter(key=>{
+    const i=key.indexOf(":"),order=key.slice(0,i),art=artRaw(key.slice(i+1));
+    if(i<1||order==="old"||!art||here.has(key)||plCredited(key))return false;
+    const find=what=>S.stockLog.filter(m=>m.reason===`${what}: Профит-Лига, заказ ${order}`&&artRaw(m.article)===art);
+    const made=find("Новая позиция");
+    return made.length>0&&!find("Приход").length&&!made.some(m=>ids.has(m.item)||itemUsed(m.item)||usedInOld(m.article,m.at));
+  });
 }
 
 /* ---------- приход ---------- */
@@ -2516,19 +2542,21 @@ function orderDoc(d,mode,{showSupplier=false,onReport,toHistory}={}){
 /* ================= склад, ТО, расходники, заметки ================= */
 const NEW_CAT="+new"; /* пункт «+ Новая категория…» в списке */
 function whForm(s){
-  const isNew=!s;s=s||{id:null,name:"",brand:"",article:"",qty:1,price:"",cat:ui.wcat!=="Все"&&ui.wcat!=="Без категории"?ui.wcat:"",fits:"",loc:"",note:"",is_new:0};
-  openLayer({title:isNew?"Новая позиция":"Позиция склада",body:`<form class="form" onsubmit="return false">${F("name","Название",s.name,{req:true,full:true,ph:"Например: Фильтр масляный"})}${F("brand","Фирма",s.brand,{filter:"brand"})}${F("article","Артикул",s.article,{filter:"latup",mono:true})}${F("qty","Кол-во",s.qty,{type:"number",min:0})}${F("price","Цена, ₽",s.price,{type:"number",min:0})}<label class="field full">Для клиента<input id="whClient" class="mono-in" readonly tabindex="-1" value="${clientPriceText(s.price)}"><span class="hint">Цена +30%, округляется вверх до сотен</span></label><div class="cat-field">${F("cat","Категория",s.cat,{type:"select",options:[["","Без категории"],...S.whCats,[NEW_CAT,"+ Новая категория…"]]})}<div id="catNew" hidden>${F("cat_new","Название новой категории","",{filter:"cap",ph:"Например: Ремни"})}</div></div>${F("fits","Применимость",s.fits,{ph:"К каким машинам подходит"})}${F("loc","Место",s.loc,{ph:"Например: стеллаж 3, полка 2"})}${F("note","Примечание",s.note,{full:true,ph:"Например: брали под заказ"})}${s.is_new?`<label class="field full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="is_new" class="check" checked> Новая — нужно занести на склад</label>`:""}</form>${isNew?"":`<h4 class="sect-h">Движения</h4>${movesHtml(S.stockLog.filter(m=>m.item===s.id).slice(0,20),false)}`}`,
+  const isNew=!s;s=s||{id:null,name:"",brand:"",article:"",qty:1,price:"",cat:S.whCats.includes(ui.wcat)?ui.wcat:"",fits:"",loc:"",note:"",is_new:0};
+  openLayer({title:isNew?"Новая позиция":"Позиция склада",body:`<form class="form" onsubmit="return false">${F("name","Название",s.name,{req:true,full:true,ph:"Например: Фильтр масляный"})}${F("brand","Фирма",s.brand,{filter:"brand"})}${F("article","Артикул",s.article,{filter:"latup",mono:true})}${F("qty","Кол-во",s.qty,{type:"number",min:0})}${F("price","Цена, ₽",s.price,{type:"number",min:0})}<label class="field full">Для клиента<input id="whClient" class="mono-in" readonly tabindex="-1" value="${clientPriceText(s.price)}"><span class="hint">Цена +30%, округляется вверх до сотен</span></label><div class="cat-field">${F("cat","Категория",s.cat,{type:"select",options:[["",s.is_new?NEW_GROUP:NO_CAT],...S.whCats,[NEW_CAT,"+ Новая категория…"]]})}<div id="catNew" hidden>${F("cat_new","Название новой категории","",{filter:"cap",ph:"Например: Ремни"})}</div></div>${F("fits","Применимость",s.fits,{ph:"К каким машинам подходит"})}${F("loc","Место",s.loc,{ph:"Например: стеллаж 3, полка 2"})}${F("note","Примечание",s.note,{full:true,ph:"Например: брали под заказ"})}${s.is_new?`<label class="field full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="is_new" class="check" checked> Новая — нужно занести на склад</label>`:""}</form>${isNew?"":`<h4 class="sect-h">Движения</h4>${movesHtml(S.stockLog.filter(m=>m.item===s.id).slice(0,20),false)}`}`,
    foot:`${isNew?"":`<button class="btn danger" type="button" id="wDel">Удалить</button>`}<span class="grow"></span><button class="btn" type="button" id="wSave">Сохранить</button>`,
    onMount:el=>{const opened=+s.qty||0;
     el.querySelector("#f-price").addEventListener("input",e=>{el.querySelector("#whClient").value=clientPriceText(e.target.value)});
     const catSel=el.querySelector("#f-cat"),catIn=el.querySelector("#f-cat_new");
-    catSel.addEventListener("change",()=>{const on=catSel.value===NEW_CAT;el.querySelector("#catNew").hidden=!on;if(on&&!matchMedia("(pointer:coarse)").matches)catIn.focus()});
+    catSel.addEventListener("change",()=>{const on=catSel.value===NEW_CAT;el.querySelector("#catNew").hidden=!on;
+      const nw=el.querySelector("[name=is_new]");if(nw)nw.checked=!catSel.value; /* выбрали категорию — запчасть уже не новая */
+      if(on&&!matchMedia("(pointer:coarse)").matches)catIn.focus()});
     el.querySelector("#wSave").onclick=()=>{const d=formData(el);if(!d.name.trim()){toast("Впишите название",1);return}
       /* новая категория появится, только когда сохранится сама позиция; если такая уже есть — берём её */
       let nc=(d.cat_new||"").trim().replace(/\s+/g," "),addCat="";nc=nc.charAt(0).toUpperCase()+nc.slice(1);delete d.cat_new;
       if(d.cat===NEW_CAT){
         if(!nc){toast("Впишите название новой категории",1);catIn.focus();return}
-        if(["все","без категории","все категории"].includes(nc.toLowerCase())||nc===NEW_CAT){toast("Выберите другое название категории",1);catIn.focus();return}
+        if(["все","все категории",NO_CAT.toLowerCase(),NEW_GROUP.toLowerCase()].includes(nc.toLowerCase())||nc===NEW_CAT){toast("Выберите другое название категории",1);catIn.focus();return}
         const same=S.whCats.find(c=>c.toLowerCase()===nc.toLowerCase());d.cat=same||nc;if(!same)addCat=nc}
       const keepCat=()=>{if(addCat&&!S.whCats.includes(addCat))S.whCats.push(addCat)};
       const qty=Math.max(0,+d.qty||0),create=()=>{keepCat();Object.assign(s,d,{id:nid(),qty,price:+d.price||0,is_new:0});S.warehouse.push(s);logMove(s,qty,"Занесено вручную");closeTop();commit();toast("Позиция добавлена")};
@@ -2541,14 +2569,13 @@ function whForm(s){
       const {qty:_q,...rest}=d;keepCat();Object.assign(s,rest,{price:+d.price||0,is_new:d.is_new?1:0});
       if(qty!==opened){const now=+s.qty||0;if(qty>now)stockAdd(s,qty-now,"Остаток исправлен вручную");else if(qty<now){s.qty=qty;logMove(s,qty-now,"Остаток исправлен вручную");noteZero(s)}}
       closeTop();commit();toast("Сохранено")};
-    if(!isNew)el.querySelector("#wDel").onclick=()=>confirmBox("Удалить позицию со склада?","Удалить",()=>{S.warehouse=S.warehouse.filter(x=>x!==s);clearZeroNote(s);closeTop();commit();toast("Удалено")})}});
+    if(!isNew)el.querySelector("#wDel").onclick=()=>confirmBox("Удалить позицию со склада?","Удалить",()=>{plRelease(s);S.warehouse=S.warehouse.filter(x=>x!==s);clearZeroNote(s);closeTop();commit();toast("Удалено")})}});
 }
-/* новые позиции (пришли из Профит-Лиги) без категории: удалить сразу несколько.
-   Сервер помнит удалённые, поэтому следующая загрузка их не вернёт */
+/* «Новые запчасти»: удалить сразу несколько. Если их не использовали, их можно загрузить снова */
 const freshItems=()=>S.warehouse.filter(s=>s.is_new&&!s.cat);
 function whCleanDialog(){
   const off=new Set(),chosen=()=>freshItems().filter(s=>!off.has(s.id));
-  openLayer({title:"Новые позиции без категории",center:true,body:`<p class="sub" style="margin:0">Снимите галочки с позиций, которые нужно оставить.</p><label class="wc-all"><input type="checkbox" class="check" id="wcAll"> Выбрать все</label><div class="wc-list" id="wcList"></div>`,
+  openLayer({title:NEW_GROUP,center:true,body:`<p class="sub" style="margin:0">Снимите галочки с позиций, которые нужно оставить.</p><label class="wc-all"><input type="checkbox" class="check" id="wcAll"> Выбрать все</label><div class="wc-list" id="wcList"></div>`,
    foot:`<button class="btn ghost" type="button" data-act="closeTop">Отмена</button><span class="grow"></span><button class="btn danger" type="button" id="wcDel"></button>`,
    refresh:L=>L.draw&&L.draw(),
    onMount:(el,L)=>{
@@ -2559,10 +2586,10 @@ function whCleanDialog(){
       if(t.id==="wcAll"){freshItems().forEach(s=>t.checked?off.delete(s.id):off.add(s.id));L.draw()}
       else if(t.dataset.wc){t.checked?off.delete(+t.dataset.wc):off.add(+t.dataset.wc);upd()}});
     el.querySelector("#wcDel").onclick=()=>{const ids=new Set(chosen().map(s=>s.id));if(!ids.size)return;
-      confirmBox(`Удалить со склада выбранные позиции (${ids.size})? Вернуть их будет нельзя.`,"Удалить",()=>{
+      confirmBox(`Удалить со склада выбранные позиции (${ids.size})? Если запчасть из Профит-Лиги не использовали, её можно загрузить снова по дате прихода.`,"Удалить",()=>{
         /* пока окно было открыто, позицию могли занести в категорию — такие не удаляем */
         const del=freshItems().filter(s=>ids.has(s.id));
-        S.warehouse=S.warehouse.filter(s=>!del.includes(s));del.forEach(clearZeroNote);
+        del.forEach(plRelease);S.warehouse=S.warehouse.filter(s=>!del.includes(s));del.forEach(clearZeroNote);
         closeTop(true);commit();toast(`Удалено позиций: ${del.length}`)})};
     L.draw()}});
 }
@@ -2578,7 +2605,7 @@ function stockLogDialog(){
       el.querySelectorAll("[data-mv]").forEach(x=>x.onclick=()=>{f=x.dataset.mv;L.draw()})};
     L.draw()}});
 }
-const catTaken=(name,except)=>S.whCats.some((c,i)=>i!==except&&c.toLowerCase()===name.toLowerCase());
+const catTaken=(name,except)=>name.toLowerCase()===NEW_GROUP.toLowerCase()||S.whCats.some((c,i)=>i!==except&&c.toLowerCase()===name.toLowerCase());
 function whCatsDialog(){
   const L=openLayer({title:"Категории склада",center:true,body:"",foot:`<input class="inp" id="ncat" placeholder="Новая категория, например: Фильтры" style="flex:1;min-width:0" aria-label="Новая категория"><button class="btn" type="button" id="addCat">Добавить</button>`,
    refresh:L=>{L.el.querySelector(".dlg-b").innerHTML=S.whCats.map((c,i)=>`<div class="cons wcat-row"><input class="inp nm" value="${esc(c)}" data-ren="${i}" aria-label="Название категории"><button class="mini" type="button" data-delcat="${i}" title="Удалить" aria-label="Удалить">✕</button></div>`).join("")||'<div class="sub">Категорий нет.</div>';

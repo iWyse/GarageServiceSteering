@@ -851,11 +851,20 @@ const Live = (() => {
       plBusy = false;
     }
   }
+  // Ждём, пока всё сохранится на сервере.
+  async function settled() {
+    flush();
+    for (let i = 0; batch || timer || diff(); i++) {
+      if (held || asking) throw new Error('Сначала решите, что делать с несохранёнными изменениями');
+      if (i > 100) throw new Error('Нет связи с сайтом, попробуйте ещё раз');
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
   function plImport() {
     openLayer({
       title: 'Загрузить из Профит-Лиги',
       center: true,
-      body: `<label class="field">Пришло начиная с даты<input type="date" id="plSince" max="${TODAY}"><span class="hint">Если такой артикул уже есть на складе, увеличится его остаток. Остальное появится с меткой «Новая»</span></label>`,
+      body: `<label class="field">Пришло начиная с даты<input type="date" id="plSince" max="${TODAY}"><span class="hint">Если такой артикул уже есть на складе, увеличится его остаток. Остальное появится в категории «Новые запчасти». Удалённые, но не использованные запчасти тоже загрузятся</span></label>`,
       foot: '<span class="grow"></span><button class="btn" type="button" id="plGo">Загрузить</button>',
       onMount: (el) => {
         el.querySelector('#plGo').onclick = async (e) => {
@@ -874,6 +883,13 @@ const Live = (() => {
           let done;
           sweepWhile(new Promise((r) => (done = r)));
           try {
+            // Запчасти, которые удалили и не использовали, снова разрешаем загрузить (по свежим данным).
+            await reload(true);
+            const again = plForgotten();
+            if (again.length) {
+              again.forEach((key) => delete S.plSeen[key]);
+              await settled();
+            }
             const before = new Set(S.warehouse.map((w) => w.id));
             await api('POST', '/api/warehouse/import-profitliga', { since });
             await reload(true);
