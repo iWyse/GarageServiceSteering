@@ -1732,6 +1732,7 @@ const server = http.createServer(async (req, res) => {
           // Аккаунтов и их входов в копии тоже быть не должно.
           copy.exec('DELETE FROM v2_account_sessions');
           copy.exec('DELETE FROM v2_accounts');
+          copy.exec('DELETE FROM v2_prefs WHERE account_id != 0'); // без аккаунта его настройки не нужны
           copy.exec('VACUUM');
         } finally {
           copy.close();

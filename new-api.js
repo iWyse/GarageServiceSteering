@@ -59,6 +59,12 @@ db.exec(`
     token_hash TEXT PRIMARY KEY,
     account_id INTEGER NOT NULL
   );
+  -- Настройки интерфейса каждого аккаунта (0 — основной)
+  CREATE TABLE IF NOT EXISTS v2_prefs (
+    account_id INTEGER PRIMARY KEY,
+    ver INTEGER NOT NULL,
+    data TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS v2_batches (
     id TEXT PRIMARY KEY,
     touched TEXT NOT NULL,
@@ -788,7 +794,8 @@ export function unbindSession(token) {
   db.prepare('DELETE FROM v2_account_sessions WHERE token_hash = ?').run(tokenHash(token));
 }
 // Основной аккаунт — тот, чей вход не привязан к дополнительному.
-const isMain = (token) => !db.prepare('SELECT 1 FROM v2_account_sessions WHERE token_hash = ?').get(tokenHash(token));
+const accountId = (token) => db.prepare('SELECT account_id FROM v2_account_sessions WHERE token_hash = ?').get(tokenHash(token))?.account_id ?? 0;
+const isMain = (token) => accountId(token) === 0;
 
 function addAccount(body, { mainPhone, normalizePhone }) {
   const phone = normalizePhone(str(body.phone));
@@ -810,6 +817,7 @@ function removeAccount(id, sessions) {
   try {
     for (const t of tokens) db.prepare('DELETE FROM sessions WHERE token = ?').run(t);
     db.prepare('DELETE FROM v2_account_sessions WHERE account_id = ?').run(id);
+    db.prepare('DELETE FROM v2_prefs WHERE account_id = ?').run(id);
     db.prepare('DELETE FROM v2_accounts WHERE id = ?').run(id);
     db.exec('COMMIT');
   } catch (err) {
@@ -834,6 +842,26 @@ async function handleAccounts(req, res, pathname, { readBody, sendJSON, accounts
   else if (m && req.method === 'DELETE') removeAccount(Number(m[1]), accounts.sessions);
   else throw new ApiError(404, 'Не найдено');
   sendJSON(res, 200, { ok: true });
+}
+
+// ---------- Настройки интерфейса аккаунта ----------
+const PREF_FIELDS = ['nav', 'groups', 'tabs', 'dlg', 'accent', 'accent2', 'font', 'theme'];
+const PREF_MAX = 20_000;
+function readPrefs(account) {
+  const row = db.prepare('SELECT ver, data FROM v2_prefs WHERE account_id = ?').get(account);
+  return { account, ver: row?.ver || 0, data: row ? parse(row.data, null) : null };
+}
+function savePrefs(account, body) {
+  // Страницу открыл один аккаунт, а вошли уже в другой: чужие настройки не трогаем.
+  if (body.account !== account) throw new ApiError(409, 'На этом устройстве вошли в другой аккаунт');
+  const src = body.data;
+  if (!src || typeof src !== 'object' || Array.isArray(src)) throw new ApiError(400, 'Неверные настройки');
+  const data = JSON.stringify(Object.fromEntries(PREF_FIELDS.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])));
+  if (data.length > PREF_MAX) throw new ApiError(400, 'Слишком много настроек');
+  const ver = readPrefs(account).ver + 1;
+  db.prepare('INSERT OR REPLACE INTO v2_prefs (account_id, ver, data) VALUES (?, ?, ?)').run(account, ver, data);
+  for (const res of listeners) if (res.accountId === account) res.write(`event: prefs\ndata: ${ver}\n\n`);
+  return { ver };
 }
 
 // Подбор пароля: 10 неверных попыток с одного адреса — пауза 15 минут.
@@ -1115,12 +1143,13 @@ export function track(req, res, pathname) {
 
 function openEvents(req, res, token) {
   res.tokenHash = tokenHash(token);
+  res.accountId = accountId(token);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
     'X-Accel-Buffering': 'no', // nginx не должен придерживать события
   });
-  res.write(`retry: 3000\nevent: rev\ndata: ${rev()}\n\n`);
+  res.write(`retry: 3000\nevent: rev\ndata: ${rev()}\n\nevent: prefs\ndata: ${readPrefs(res.accountId).ver}\n\n`);
   listeners.add(res);
   const close = () => listeners.delete(res);
   req.on('close', close);
@@ -1171,6 +1200,11 @@ export async function handle(req, res, pathname, { readBody, sendJSON, accounts 
       sendJSON(res, 200, save(await readBody(req)));
     } else if (pathname === '/api/new/ids' && req.method === 'POST') {
       sendJSON(res, 200, reserveIds((await readBody(req)).count));
+    } else if (pathname === '/api/new/prefs' && req.method === 'GET') {
+      sendJSON(res, 200, readPrefs(accountId(accounts.token)));
+    } else if (pathname === '/api/new/prefs' && req.method === 'PUT') {
+      const body = await readBody(req);
+      sendJSON(res, 200, savePrefs(accountId(accounts.token), body || {}));
     } else if (pathname === '/api/new/accounts' || pathname.startsWith('/api/new/accounts/')) {
       await handleAccounts(req, res, pathname, { readBody, sendJSON, accounts });
     } else if (pathname.startsWith('/api/new/photos/')) {

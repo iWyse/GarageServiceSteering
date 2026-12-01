@@ -1116,8 +1116,10 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
 @keyframes sweep{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(18deg)}}
 @media (prefers-reduced-motion:reduce){.broom.sweep svg{animation-name:sweep-soft;animation-duration:1.2s}}
 @keyframes sweep-soft{0%,100%{opacity:1}50%{opacity:.35}}
-/* ТО карточками на любом экране */
-.to-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
+/* ТО карточками: на компьютере три в ряд, на узком экране две, на телефоне одна */
+.to-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@container main (max-width:900px){.to-m{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container main (max-width:620px){.to-m{grid-template-columns:minmax(0,1fr)}}
 @media (hover:hover) and (pointer:fine){.to-m .to:hover{border-color:var(--accent)}.note-li:hover{background:var(--surface-2)}}
 .note-li{cursor:pointer}
 .tel-link{color:var(--text);font-weight:600;display:inline-block;padding:6px 0}
@@ -1502,7 +1504,8 @@ const VIEWS={schedule:vSchedule,queue:vQueue,clients:vClients,warehouse:vWarehou
 function render(){
   if(sortDrag?.on){sortDrag.dirty=true;return} /* не перерисовываем страницу под пальцем */
   if(picking()&&shownView===ui.view){colorDirty=true;renderNav();return} /* и пока открыт выбор цвета */
-  colorDirty=false;
+  if(selWait&&shownView===ui.view){selDirty=true;renderNav();return} /* и пока телефон закрывает список */
+  colorDirty=selDirty=false;
   const ae=document.activeElement,id=ae&&ae.id&&$("#view").contains(ae)?ae.id:null,pos=id&&ae.selectionStart;
   const keepY=shownView===ui.view&&lockedY===null?scrollY:null;shownView=ui.view;
   $("#view").innerHTML=(VIEWS[ui.view]||vSchedule)();
@@ -1514,6 +1517,15 @@ function render(){
   if(keepY!==null&&Math.abs(scrollY-keepY)>1)scrollTo({top:keepY,behavior:"instant"});
 }
 let shownView="";
+/* ---------- списки (select) на телефоне. Если после выбора вернуть фокус новому списку, телефон снова
+   его откроет. Поэтому убираем фокус и перерисовываем раздел чуть позже, когда список закроется. */
+let selWait=0,selDirty=false;
+document.addEventListener("change",e=>{
+  const s=e.target;
+  if(!s.matches?.("#view select")||!matchMedia("(pointer:coarse)").matches)return;
+  s.blur();clearTimeout(selWait);
+  selWait=setTimeout(()=>{selWait=0;if(selDirty)render()},80);
+},true);
 /* ---------- выбор цвета. Окно с палитрой привязано к полю: если поле пересоздать, телефон его закроет,
    а iPhone сообщает о новом цвете при каждом касании палитры. Поэтому до касания другого места раздел
    не перерисовываем. Потом обновляем его, но только когда нажатие уже сработало. */
@@ -2419,9 +2431,9 @@ function usePanel(d){
    ${pl.rows.map(r=>`<div class="use-row"><span>${esc(r.name)} <span class="art">${esc(r.article)}</span></span><span class="num nw">${r.take?`−${r.take}, останется ${r.left}`:""}${r.short?`${r.take?" · ":""}<b class="qty-zero">не хватает ${r.short}</b>`:""}</span></div>`).join("")}
    ${!pl.rows.length&&!used.length?`<span class="sub">Совпадений по артикулам нет — со склада ничего не спишется.</span>`:""}</div>`;
 }
-function orderDoc(d,mode,{showSupplier=false,onReport,inReport,toHistory}={}){
+function orderDoc(d,mode,{showSupplier=false,onReport,toHistory}={}){
   const o=orderData(d,mode),html=orderHtml(o,showSupplier);
-  const already=inReport??(mode==="repair"&&d.in_report&&!d.report_hidden);
+  const already=mode==="repair"&&d.in_report&&!d.report_hidden;
   openLayer({title:"Заказ-наряд",body:`<div class="order-doc">${html}</div><div id="imgOut"></div>`,
    foot:`<div class="order-actions">
      <button class="btn icon" type="button" id="oCopy" title="Копировать картинку" aria-label="Копировать картинку">${ICON_COPY}</button>
@@ -2739,7 +2751,7 @@ const ACT={
   setMaster:el=>{ui.master=el.dataset.m;render()},
   clearMaster:()=>{ui.master="";render()},
   rweek:el=>{ui.rweek=addDays(ui.rweek,+el.dataset.d);render()},
-  reportDoc:(el,e)=>{if(e.target.closest("[data-act=reportHide]"))return;const r=S.repairs.find(x=>x.id==el.dataset.id);orderDoc(r,"repair",{showSupplier:true,inReport:true,onReport:(date,finals)=>{applyFinals(r,finals);r.date=date;save();closeAll();commit();toast(`Запись перенесена в отчёт за ${dm(date)}`)}})},
+  reportDoc:(el,e)=>{if(e.target.closest("[data-act=reportHide]"))return;const r=S.repairs.find(x=>x.id==el.dataset.id);orderDoc(r,"repair",{showSupplier:true})},
   reportHide:(el,e)=>{e.stopPropagation();const r=S.repairs.find(x=>x.id==el.dataset.id);confirmRelease("Убрать запись из отчёта? В истории клиента она останется.","Убрать",r,()=>{r.report_hidden=1;commit()},"Запись убрана из отчёта")},
   copy:(el,e)=>{e.stopPropagation();e.preventDefault();const v=el.dataset.v;try{navigator.clipboard.writeText(v).then(()=>toast("Скопировано: "+v),()=>toast(v))}catch(_){toast(v)}},
   backup:()=>Live.backup(),
@@ -2829,8 +2841,23 @@ const PREF_KEY="gur-prefs";
 const PREF_DEF={nav:null,dlg:"right",accent:"",accent2:"",font:15,theme:"system"};
 let prefs={...PREF_DEF};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREF_KEY))||{})}catch(e){}
-const savePrefs=()=>{try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}};
+/* настройки у каждого аккаунта свои и хранятся на сервере (см. new-live.js), здесь — копия для быстрого запуска */
+const savePrefs=()=>{try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}Live.prefsChanged()};
 const hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||"");
+/* с сервера берём только известные настройки с допустимыми значениями */
+function cleanPrefs(d){
+  const o={...PREF_DEF};
+  if(!d||typeof d!=="object")return o;
+  if(["right","center"].includes(d.dlg))o.dlg=d.dlg;
+  if(["system","dark","light"].includes(d.theme))o.theme=d.theme;
+  if(hexOk(d.accent))o.accent=d.accent;
+  if(hexOk(d.accent2))o.accent2=d.accent2;
+  if(+d.font>=14&&+d.font<=19)o.font=+d.font;
+  if(Array.isArray(d.nav))o.nav=d.nav.filter(x=>x&&typeof x.id==="string").map(x=>({id:x.id,g:Number.isInteger(x.g)?x.g:0,...(x.hidden?{hidden:true}:{}),...(hexOk(x.color)?{color:x.color}:{})}));
+  if(Array.isArray(d.groups))o.groups=d.groups.filter(x=>typeof x==="string");
+  if(Array.isArray(d.tabs))o.tabs=d.tabs.filter(x=>typeof x==="string");
+  return o;
+}
 const inkFor=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(0.299*r+0.587*g+0.114*b)>150?"#1b1206":"#ffffff"};
 function applyPrefs(){
   const st=document.documentElement.style;
@@ -2906,7 +2933,7 @@ function vSettings(){
   const nl=navList(),st=S.settings;
   const next=st.plAuto?Math.max(0,Math.round((st.plLast+st.plEvery*60000-Date.now())/60000)):null;
   const sw=(k,cur)=>SWATCH.map(c=>`<button type="button" class="swatch ${cur===c?"on":""}" style="--c:${c}" data-act="setColor" data-k="${k}" data-c="${c}" aria-label="Цвет ${c}"></button>`).join("");
-  return head("Настройки","Внешний вид сохраняется на этом устройстве, автопроверка — для всего сайта")+`<div class="set-grid">
+  return head("Настройки","Меню и внешний вид у каждого аккаунта свои, остальное — общее для всех")+`<div class="set-grid">
   <section class="panel set">
     <h2>Меню</h2><p class="sub">Заголовки разделов, порядок вкладок, их заголовок и цвет. Порядок меняется перетаскиванием или стрелками.</p>
     <h3 class="set-h3">Заголовки разделов</h3><p class="sub">${groupsList().length?"Нажмите на название, чтобы переименовать. Без заголовков меню станет сплошным списком.":"Заголовков нет — меню идёт сплошным списком."}</p>

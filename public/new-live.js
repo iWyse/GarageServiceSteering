@@ -435,6 +435,10 @@ const Live = (() => {
       status();
       keepFresh();
     });
+    es.addEventListener('prefs', (e) => {
+      prefSeen = Number(e.data);
+      checkPrefs();
+    });
     es.onerror = () => {
       lost = true;
       status();
@@ -539,12 +543,124 @@ const Live = (() => {
     if (e.persisted) location.reload();
   });
 
+  /* ---------- настройки интерфейса: у каждого аккаунта свои, одинаковые на всех его устройствах ----------
+     В браузере лежит копия (gur-prefs), рядом — номер её аккаунта. Без номера это настройки устройства
+     из прежних версий сайта: они достаются основному аккаунту (0). */
+  const PREFS = '/api/new/prefs';
+  const PREF_ACC = 'gur-prefs-acc';
+  const PREF_DIRTY = 'gur-prefs-dirty'; // «аккаунт:версия», от которой сделана ещё не отправленная правка
+  const PREF_OLD = 'gur-prefs-0'; // прежние настройки устройства, пока основной аккаунт здесь не вошёл
+  const local = (key, value) => {
+    try {
+      if (value === undefined) return localStorage.getItem(key);
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch (_) {
+      /* настройки всё равно есть на сервере */
+    }
+    return null;
+  };
+  let prefAcc = null; // чьи настройки на экране
+  let prefVer = 0;
+  let prefSeen = 0; // последняя версия, о которой сообщил сервер
+  let prefTimer = 0;
+  let prefBusy = false;
+  let prefLoading = false;
+  // В другой вкладке вошли в другой аккаунт: эта вкладка должна открыться заново.
+  const otherAccount = () => idle() && !diff() && location.reload();
+
+  async function loadPrefs(first) {
+    if (prefLoading) return;
+    prefLoading = true;
+    try {
+      const r = await api('GET', PREFS);
+      if (prefTimer || prefBusy || (!first && !quiet())) return;
+      if (prefAcc !== null && prefAcc !== r.account) {
+        otherAccount();
+        return;
+      }
+      const acc = String(r.account);
+      const was = local(PREF_ACC);
+      const saved = local(PREF_KEY);
+      const mine = was === acc || (was === null && acc === '0');
+      if (was === null && acc !== '0' && saved) local(PREF_OLD, saved);
+      let next = r.data;
+      let send = false;
+      if (r.data) send = was === acc && local(PREF_DIRTY) === `${acc}:${r.ver}`;
+      else send = mine || (acc === '0' && !!local(PREF_OLD));
+      if (send) {
+        const text = mine ? saved : local(PREF_OLD);
+        try {
+          next = JSON.parse(text);
+        } catch (_) {
+          next = r.data;
+        }
+      }
+      prefs = cleanPrefs(next);
+      send = send && canon(prefs) !== canon(cleanPrefs(r.data));
+      prefAcc = r.account;
+      prefVer = prefSeen = r.ver;
+      local(PREF_KEY, JSON.stringify(prefs));
+      local(PREF_ACC, acc);
+      local(PREF_DIRTY, null);
+      if (acc === '0') local(PREF_OLD, null);
+      if (send) prefsChanged();
+      applyPrefs();
+      if (first) {
+        if (!mine) ui.view = 'schedule';
+      } else render();
+    } finally {
+      prefLoading = false;
+    }
+  }
+  function prefsChanged() {
+    if (prefAcc === null) return;
+    if (!local(PREF_DIRTY)) local(PREF_DIRTY, `${prefAcc}:${prefVer}`);
+    clearTimeout(prefTimer);
+    prefTimer = setTimeout(pushPrefs, 500);
+  }
+  async function pushPrefs() {
+    clearTimeout(prefTimer);
+    prefTimer = 0;
+    if (prefBusy) {
+      prefTimer = setTimeout(pushPrefs, 300);
+      return;
+    }
+    prefBusy = true;
+    try {
+      const r = await api('PUT', PREFS, { account: prefAcc, data: prefs });
+      prefVer = prefSeen = r.ver;
+      local(PREF_DIRTY, prefTimer ? `${prefAcc}:${prefVer}` : null);
+    } catch (err) {
+      if (err.status && err.status < 500) {
+        local(PREF_DIRTY, null);
+        if (err.status === 409) otherAccount();
+        else if (err.status !== 401) toast(err.message, 1);
+      } else if (!prefTimer) prefTimer = setTimeout(pushPrefs, 5000);
+    } finally {
+      prefBusy = false;
+    }
+  }
+  function checkPrefs() {
+    if (document.hidden || prefTimer || prefBusy || !quiet()) return;
+    if (prefAcc === null || prefSeen !== prefVer) loadPrefs(false).catch(() => {});
+  }
+  window.addEventListener('pagehide', () => {
+    if (!prefTimer || leaving) return;
+    clearTimeout(prefTimer);
+    prefTimer = 0;
+    fetch(PREFS, { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account: prefAcc, data: prefs }) }).catch(() => {});
+  });
+
   /* ---------- запуск ---------- */
   async function start() {
     const note = document.querySelector('#view');
     note.innerHTML = '<div class="empty">Загружаем данные…</div>';
     try {
-      const [st] = await Promise.all([api('GET', '/api/new/state'), fill()]);
+      const myPrefs = loadPrefs(true).catch((err) => {
+        if (err.status === 401) throw err;
+      });
+      const [st] = await Promise.all([api('GET', '/api/new/state'), fill(), myPrefs]);
       applyState(st);
     } catch (err) {
       if (err.status === 401) {
@@ -559,6 +675,7 @@ const Live = (() => {
     status();
     listen();
     setInterval(keepFresh, 1500);
+    setInterval(checkPrefs, 1500);
     document.addEventListener('visibilitychange', () => !document.hidden && keepFresh());
     window.addEventListener('online', () => {
       if (batch && !asking) send();
@@ -571,6 +688,7 @@ const Live = (() => {
       toast('Сначала дождитесь сохранения изменений', 1);
       return;
     }
+    if (prefTimer) await pushPrefs();
     try {
       await api('POST', '/api/logout');
     } catch (_) {
@@ -799,7 +917,7 @@ const Live = (() => {
   }
 
   return {
-    start, save, nid, logout, backup, accountsHtml, accountAdd, accountDel, plCheck, plImport, photoSrc, photoUpload, changelogHtml, status, idle, reload, diff,
+    start, save, nid, logout, prefsChanged, backup, accountsHtml, accountAdd, accountDel, plCheck, plImport, photoSrc, photoUpload, changelogHtml, status, idle, reload, diff,
     get busy() { return !!(batch || timer); },
     get rev() { return known; },
   };
