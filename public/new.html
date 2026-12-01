@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>[hidden]{display:none!important}body{margin:0}</style>
-<title>ГУРсервис — новая версия</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>ГУРсервис</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
@@ -355,8 +357,6 @@ details.acc>.form{padding:0 12px 12px}
 .to-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .to-h h3{flex:1;min-width:0}
 .to dl{grid-template-columns:auto 1fr}
-.to-d td{white-space:nowrap}
-.to-d td:first-child{white-space:normal}
 @container main (max-width:720px){
   .wh-m,.to-m{display:flex}.wh-d,.to-d{display:none}
   .wh-tools .sel{flex:1 1 100%}
@@ -546,8 +546,6 @@ details.acc>.form{padding:0 12px 12px}
 .kit-head,.kit-row{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr) 30px}
 .kit-work-row{grid-template-columns:minmax(0,1fr) minmax(0,110px) 30px}
 @container main (max-width:760px){.rep-m{display:flex}.rep-d{display:none}}
-.to-d td.to-extra{white-space:normal;min-width:200px}
-.to-extra div+div{margin-top:4px}
 @container main (max-width:1280px){.to-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.to-d{display:none}}
 .to-m .to dd{min-width:0;overflow-wrap:anywhere}
 
@@ -1106,6 +1104,22 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
 }
 /* узкая карточка: в первой строке время и значок, статус ниже во всю ширину */
 @container appt (max-width:230px){.has-tel .appt .t{padding-right:0}.has-tel .appt .t b{flex:1 0 100%;min-height:26px}}
+/* «Заказы»: плюсик и метла в одной строке с заголовком, метла у правого края */
+.head.q-head{flex-direction:row;align-items:center;flex-wrap:nowrap}
+.q-head>div:first-child{min-width:0}
+.head.q-head .actions{width:auto;margin-left:auto;flex:none;flex-wrap:nowrap}
+.q-add{display:grid;place-items:center;width:38px;height:38px;padding:0}
+.q-add svg{width:20px;height:20px}
+@media (max-width:820px){.q-add{display:none}}
+.broom.sweep{color:var(--accent);border-color:var(--accent)}
+.broom.sweep svg{transform-origin:85% 15%;animation:sweep .6s ease-in-out infinite;animation-delay:var(--sd,0ms)}
+@keyframes sweep{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(18deg)}}
+@media (prefers-reduced-motion:reduce){.broom.sweep svg{animation-name:sweep-soft;animation-duration:1.2s}}
+@keyframes sweep-soft{0%,100%{opacity:1}50%{opacity:.35}}
+/* ТО карточками на любом экране */
+.to-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
+@media (hover:hover) and (pointer:fine){.to-m .to:hover{border-color:var(--accent)}.note-li:hover{background:var(--surface-2)}}
+.note-li{cursor:pointer}
 .tel-link{color:var(--text);font-weight:600;display:inline-block;padding:6px 0}
 </style>
 
@@ -1244,7 +1258,7 @@ function enhanceClientSelect(sel){
     const words=q.trim().toUpperCase().split(/\s+/).filter(Boolean),dg=digits(q),isPhone=/^[\d\s()+-]+$/.test(q)&&dg.length>=3;
     const found=all.filter(x=>isPhone&&(x.phone.includes(dg)||x.phone.includes(q.replace(/\D/g,"")))||words.every(w=>x.text.includes(w)||artRaw(w).length>1&&x.key.includes(artRaw(w))));
     shown=[null,...found.slice(0,60)];
-    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.name||x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.plate?esc(x.c.plate):"",x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):""].filter(Boolean).join(" · ")}</span></div>`
+    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.name||x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):""].filter(Boolean).join(" · ")}</span></div>`
       :`<div role="option" id="${uid}-0" class="cp-item cp-empty" data-n="0">${esc(emptyLabel)}</div>`).join("")
       +(found.length?found.length>60?`<div class="cp-note">Показаны первые 60 из ${found.length}. Уточните поиск</div>`:"":`<div class="cp-note">Никого не нашли</div>`);
     list.hidden=false;list.scrollTop=0;input.setAttribute("aria-expanded","true");mark(words.length&&found.length?1:-1);
@@ -1273,7 +1287,7 @@ function enhanceClientSelect(sel){
 
 /* ================= UI state ================= */
 const todayIdx=()=>Math.min(5,(new Date().getDay()+6)%7);
-const ui={view:"schedule",week:weekStart(new Date()),day:todayIdx(),qf:"all",wcat:"Все",wq:"",cq:"",sort:"upd",rweek:weekStart(new Date()),master:"",toq:""};
+const ui={view:"schedule",week:weekStart(new Date()),day:todayIdx(),qf:"all",wcat:"Все",wq:"",cq:"",sort:"upd",rweek:weekStart(new Date()),master:"",toq:"",tomake:""};
 try{const v=localStorage.getItem("gur-view3");if(v)ui.view=v}catch(e){}
 
 /* ================= small renderers ================= */
@@ -1329,9 +1343,17 @@ function apptCard(a){
   return`<div class="appt-w ${tel?"has-tel":""}"><button type="button" class="appt ${a.status}" draggable="true" data-act="appt" data-id="${a.id}" style="--c:${APPT[a.status][1]}"><span class="t"><b>${a.time}</b>${pill(APPT[a.status])}</span><span class="who">${c?carHtml(c)||esc(who):carWith("",a.walkin_car,who)}</span><span class="sub">${c?esc(c.name):"разовый: "+esc(a.walkin_name||"")}</span>${c&&c.plate?`<span>${plate(c.plate)}</span>`:""}${a.service?`<span class="svc">${esc(a.service)}</span>`:""}</button>${tel?`<a class="appt-tel" href="tel:${tel}" draggable="false" title="Позвонить: ${fmtPhone(tel)}" aria-label="Позвонить: ${fmtPhone(tel)}"><svg aria-hidden="true"><use href="#i-phone"/></svg></a>`:""}</div>`;
 }
 
+/* метла метёт, пока идёт проверка, но не меньше чем 1,2 секунды */
+let sweepAt=0;
+const sweepPaint=()=>document.querySelectorAll(".broom").forEach(b=>{b.style.setProperty("--sd","0ms");b.classList.toggle("sweep",!!sweepAt)});
+function sweepRun(){
+  if(sweepAt)return;
+  sweepAt=Date.now();sweepPaint();
+  Promise.all([Live.plCheck(true),new Promise(r=>setTimeout(r,1200))]).finally(()=>{sweepAt=0;sweepPaint()});
+}
 function vQueue(){
   const arch=ui.qf==="archive",list=arch?[...S.queueArchive].sort((a,b)=>(b.archived_at||"").localeCompare(a.archived_at||"")||b.id-a.id):S.queue.filter(o=>ui.qf==="all"||qStatus(o)===ui.qf).sort((a,b)=>b.id-a.id);
-  return head("Заказы","Клиенты, которым заказаны запчасти",`<button class="iconbtn" type="button" data-act="plSync" title="Проверить приход (ПЛ)" aria-label="Проверить приход (ПЛ)"><svg aria-hidden="true"><use href="#i-broom"/></svg></button><button class="btn" type="button" data-act="newQueue">+ Заказ</button>`)+
+  return head("Заказы","Клиенты, которым заказаны запчасти",`<button class="btn q-add" type="button" data-act="newQueue" title="Новый заказ" aria-label="Новый заказ"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plSync" title="Проверить приход (ПЛ)" aria-label="Проверить приход (ПЛ)"><svg aria-hidden="true"><use href="#i-broom"/></svg></button>`).replace('class="head"','class="head q-head"')+
   `<div class="toolbar q-tools"><select id="qfSel" class="sel" aria-label="Какие заказы показать">${[["all","Все"],["waiting","В ожидании"],["arrived","Запчасти пришли"],["archive","Архив"]].map(([k,n])=>`<option value="${k}" ${ui.qf===k?"selected":""}>${n} · ${k==="archive"?S.queueArchive.length:k==="all"?S.queue.length:S.queue.filter(o=>qStatus(o)===k).length}</option>`).join("")}</select></div>
   <div class="orders">${list.map(o=>oCard(o)).join("")||`<div class="empty">${arch?"В архиве пусто. Сюда попадают удалённые заказы.":"Пока нет ни одного заказа с таким статусом."}</div>`}</div>`;
 }
@@ -1394,20 +1416,19 @@ function vWarehouse(){
 /* ---------- ТО: как в оригинале — таблица, тег, доп. расходники ---------- */
 function vTO(){
   const q=ui.toq.trim().toLowerCase();
-  const list=S.to.filter(t=>!q||[t.car_make,t.car_model,t.tag].filter(Boolean).join(" ").toLowerCase().includes(q));
+  const mk=t=>String(t.car_make||"").trim().toUpperCase(),makes=[...new Set(S.to.map(mk))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru"));
+  if(!makes.includes(ui.tomake))ui.tomake="";
+  const list=S.to.filter(t=>!ui.tomake||mk(t)===ui.tomake).filter(t=>!q||[t.car_make,t.car_model,t.tag].filter(Boolean).join(" ").toLowerCase().includes(q));
   const art=a=>a?`<span class="art">${esc(a)}</span>${copyBtn(a)}`:"";
   const filt=(b,a)=>!b&&!a?"—":`${b?esc(b)+" ":""}${art(a)}`;
   const oil=t=>t.oil_article?`${t.oil_spec?esc(t.oil_spec)+" — ":""}${art(t.oil_article)}`:(t.oil_spec?esc(t.oil_spec):"—");
   return head("ТО","Масло и фильтры по каждой марке и модели",`<button class="btn" type="button" data-act="newTo">+ Добавить машину</button>`)+
-  `<div class="toolbar"><input id="toq" class="inp" type="search" placeholder="Поиск: марка, модель, тег…" value="${esc(ui.toq)}" aria-label="Поиск по ТО"></div>
+  `<div class="toolbar cl-tools"><input id="toq" class="inp" type="search" placeholder="Поиск: марка, модель, тег…" value="${esc(ui.toq)}" aria-label="Поиск по ТО"><select id="toMake" class="sel" aria-label="Марка авто"><option value="">Все марки</option>${makes.map(m=>`<option value="${esc(m)}" ${ui.tomake===m?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
   ${list.length?"":`<div class="empty panel">${S.to.length?"Ничего не нашли.":"Пока нет ни одной марки. Добавьте первую — кнопка выше."}</div>`}
   <div class="to-m">${list.map(t=>`<article class="to" data-act="to" data-id="${t.id}" role="button" tabindex="0"><div class="to-h"><h3>${carHtml(t)}</h3>${t.tag?`<span class="tag">${esc(t.tag)}</span>`:""}</div><dl>
    <dt>Масло</dt><dd>${oil(t)}${t.oil_volume?` <span class="sub">· ${esc(t.oil_volume)}</span>`:""}</dd>
    <dt>Масляный</dt><dd>${filt(t.oil_filter_brand,t.oil_filter_article)}</dd><dt>Воздушный</dt><dd>${filt(t.air_filter_brand,t.air_filter_article)}</dd><dt>Салонный</dt><dd>${filt(t.cabin_filter_brand,t.cabin_filter_article)}</dd>
-   ${(t.extra_items||[]).map(x=>`<dt>${esc(x.name)}</dt><dd>${filt(x.brand,x.article)}</dd>`).join("")}</dl>${t.notes?`<div class="sub">${lt(t.notes)}</div>`:""}</article>`).join("")}</div>
-  ${list.length?`<section class="panel to-d"><div class="tbl-wrap"><table><thead><tr><th>Марка / модель</th><th>Тег</th><th>Масло</th><th>Объём</th><th>Масляный фильтр</th><th>Воздушный фильтр</th><th>Фильтр салона</th><th>Доп. расходники</th></tr></thead><tbody>
-   ${list.map(t=>`<tr class="click" data-act="to" data-id="${t.id}"><td><b>${carHtml(t)}</b></td><td>${t.tag?`<span class="tag">${esc(t.tag)}</span>`:"—"}</td><td>${oil(t)}</td><td class="num">${esc(t.oil_volume||"—")}</td><td>${filt(t.oil_filter_brand,t.oil_filter_article)}</td><td>${filt(t.air_filter_brand,t.air_filter_article)}</td><td>${filt(t.cabin_filter_brand,t.cabin_filter_article)}</td><td class="to-extra">${(t.extra_items||[]).map(x=>`<div><span>${esc(x.name)}</span>${x.brand?` <span class="sub">${esc(x.brand)}</span>`:""} ${art(x.article)}</div>`).join("")||"—"}</td></tr>`).join("")}
-  </tbody></table></div></section>`:""}`;
+   ${(t.extra_items||[]).map(x=>`<dt>${esc(x.name)}</dt><dd>${filt(x.brand,x.article)}</dd>`).join("")}</dl>${t.notes?`<div class="sub">${lt(t.notes)}</div>`:""}</article>`).join("")}</div>`;
 }
 
 /* ---------- Расходники: шестерёнка вместо трёх кнопок ---------- */
@@ -1432,7 +1453,7 @@ function vRequests(){
 const noteThumbs=n=>n.photos?.length?`<div class="ph-grid">${n.photos.map((id,i)=>photoThumb(id,`data-act="notePhoto" data-id="${n.id}" data-i="${i}"`,i+1)).join("")}</div>`:"";
 function vNotes(){
   const list=[...S.notes].sort((a,b)=>(b.tag==="urgent")-(a.tag==="urgent")||b.updated.localeCompare(a.updated)||b.id-a.id);
-  return head("Заметки","Срочные всегда сверху",`<button class="btn" type="button" data-act="newNote">Добавить заметку</button>`)+`<section class="panel"><ul class="list">${list.map(n=>n.tag==="auto"?`<li class="note-auto"><div class="body">${pill(["Автоматически","var(--accent2)"])} <span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div></div><button class="mini" type="button" data-act="delAutoNote" data-id="${n.id}" title="Убрать" aria-label="Убрать заметку">✕</button></li>`:`<li class="${n.tag==="urgent"?"note-urgent":""}"><div class="body">${n.tag==="urgent"?pill(["Срочно","var(--urgent)"])+" ":""}<span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div>${noteThumbs(n)}</div>${n.stockItem&&S.warehouse.some(w=>w.id===n.stockItem)?`<button class="btn ghost sm" type="button" data-act="wh" data-id="${n.stockItem}">Открыть позицию</button>`:""}<button class="btn ghost sm" type="button" data-act="note" data-id="${n.id}">Изменить</button></li>`).join("")||`<li class="empty" style="display:block">Пока нет заметок</li>`}</ul></section>`;
+  return head("Заметки","Срочные всегда сверху",`<button class="btn" type="button" data-act="newNote">Добавить заметку</button>`)+`<section class="panel"><ul class="list">${list.map(n=>n.tag==="auto"?`<li class="note-auto"><div class="body">${pill(["Автоматически","var(--accent2)"])} <span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div></div><button class="mini" type="button" data-act="delAutoNote" data-id="${n.id}" title="Убрать" aria-label="Убрать заметку">✕</button></li>`:`<li class="note-li ${n.tag==="urgent"?"note-urgent":""}" data-act="note" data-id="${n.id}"><div class="body">${n.tag==="urgent"?pill(["Срочно","var(--urgent)"])+" ":""}<span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div>${noteThumbs(n)}</div>${n.stockItem&&S.warehouse.some(w=>w.id===n.stockItem)?`<button class="btn ghost sm" type="button" data-act="wh" data-id="${n.stockItem}">Открыть позицию</button>`:""}<button class="btn ghost sm" type="button" data-act="note" data-id="${n.id}">Изменить</button></li>`).join("")||`<li class="empty" style="display:block">Пока нет заметок</li>`}</ul></section>`;
 }
 
 function reportRows(){
@@ -1440,7 +1461,9 @@ function reportRows(){
   return S.repairs.filter(r=>r.in_report&&!r.report_hidden).map(r=>({r,d:r.date,c:client(r.client_id)})).filter(x=>x.d>=st&&x.d<=e&&(!ui.master||recordMasters(x.r).has(ui.master))).sort((a,b)=>a.d.localeCompare(b.d));
 }
 function vReport(){
-  const rows=reportRows(),masters=[...new Set([...S.workers.map(w=>w.name),...S.repairs.flatMap(r=>[...recordMasters(r)])])];
+  const rows=reportRows(),masters=S.workers.map(w=>w.name);
+  /* мастера не из настроек можно выбрать нажатием на его сумму ниже: тогда в списке должно быть его имя */
+  if(ui.master&&!masters.includes(ui.master))masters.push(ui.master);
   const W=r=>sumWorksForReport(r,ui.master),Pp=r=>sumItems(r.parts);
   const byMaster=ui.master?[]:[...masterTotals(rows.map(x=>x.r))].filter(([n,v])=>n||v).sort((a,b)=>b[1]-a[1]);
   const tw=rows.reduce((s,x)=>s+W(x.r),0),tp=rows.reduce((s,x)=>s+Pp(x.r),0);
@@ -1828,7 +1851,7 @@ function editor(d,mode,orig,opts={}){
   if(!d.works.length)d.works.push({name:"",price:""});
   let etaOn=!!d.parts_eta,advOn=+d.advance>0;
   const c=mode==="repair"?client(d.client_id):null;
-  const masters=[...new Set([...S.workers.map(w=>w.name),...S.repairs.flatMap(r=>[r.master,...r.works.flatMap(w=>[w.master,...(isSplit(w)?w.split.map(x=>x.master):[])])]).filter(Boolean)])];
+  const masters=S.workers.map(w=>w.name);
   const title=mode==="repair"?(isNew?(opts.estimate?"Смета":"Новая запись ремонта"):"Запись ремонта"):(isNew?"Новый заказ":"Заказ");
   const clientBlock=mode==="queue"?`<details class="acc" ${isNew?"open":""}><summary>Данные клиента и автомобиля${d.name?` · ${esc(d.name)}`:""}</summary><div class="form">
     ${F("pick","Подтянуть из базы","",{client:true,type:"select",options:[["","— новый клиент (не из базы) —"],...S.clients.map(x=>[x.id,`${x.name} · ${carLine(x)}`])],full:true})}
@@ -2660,7 +2683,7 @@ function search(q){
   const qu=S.queue.filter(o=>norm(o.name+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).slice(0,3);
   const ar=S.queueArchive.filter(o=>norm(o.name+digits(o.phone||"")+carLine(o)+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).reverse().slice(0,3);
   const wh=S.warehouse.filter(s=>norm(s.name+s.article+s.brand).includes(q)).slice(0,3);
-  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}">${plate(c.plate)}<span><b>${esc(c.name)}</b><br><span class="sub">${carHtml(c)}</span></span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}">${plate(o.plate)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
+  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}"><span><b>${esc(c.name)}</b><br><span class="sub">${carHtml(c)}</span></span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}"><span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
   box.hidden=false;
 }
 
@@ -2675,7 +2698,7 @@ const ACT={
   queue:el=>{$("#sres").hidden=true;queueEditor(S.queue.find(o=>o.id==el.dataset.id))},
   newQueue:()=>queueEditor(null),
   qarch:el=>{$("#sres").hidden=true;archiveDialog(S.queueArchive.find(o=>o.id==el.dataset.id))},
-  plSync:()=>Live.plCheck(true),
+  plSync:()=>sweepRun(),
   client:el=>{$("#sres").hidden=true;clientCard(client(el.dataset.id))},
   newClient:()=>clientForm(null),
   repair:el=>repairEditor(S.repairs.find(r=>r.id==el.dataset.id)),
@@ -2711,7 +2734,8 @@ const ACT={
   reqPhoto:el=>photoView([`r${el.dataset.id}`],0),
   reqToClient:el=>{const r=S.requests.find(x=>x.id==el.dataset.id);r.is_read=1;commit();clientForm(null,{name:r.name,phone:r.phone,vin:r.vin,plate:r.plate,car_make:r.car_make,car_model:r.car_model})},
   newNote:()=>noteForm(null),
-  note:el=>noteForm(S.notes.find(n=>n.id==el.dataset.id)),
+  /* нажатие на саму заметку: ссылка в тексте и выделение текста заметку не открывают */
+  note:(el,e)=>{if(el.tagName==="LI"){const s=getSelection();if(e?.target.closest("a")||s&&!s.isCollapsed&&s.containsNode(el,true))return}noteForm(S.notes.find(n=>n.id==el.dataset.id))},
   setMaster:el=>{ui.master=el.dataset.m;render()},
   clearMaster:()=>{ui.master="";render()},
   rweek:el=>{ui.rweek=addDays(ui.rweek,+el.dataset.d);render()},
@@ -2740,7 +2764,7 @@ document.addEventListener("input",e=>{
   if(e.target.id==="wq"){ui.wq=e.target.value;render()}
   if(e.target.id==="toq"){ui.toq=e.target.value;render()}
 },true);
-document.addEventListener("change",e=>{if(e.target.id==="qfSel"){ui.qf=e.target.value;render()}if(e.target.id==="wcatSel"){ui.wcat=e.target.value;render()}if(e.target.id==="sortSel"){ui.sort=e.target.value;render()}if(e.target.id==="masterSel"){ui.master=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="toMake"){ui.tomake=e.target.value;render()}if(e.target.id==="qfSel"){ui.qf=e.target.value;render()}if(e.target.id==="wcatSel"){ui.wcat=e.target.value;render()}if(e.target.id==="sortSel"){ui.sort=e.target.value;render()}if(e.target.id==="masterSel"){ui.master=e.target.value;render()}});
 $("#q").addEventListener("focus",e=>search(e.target.value));
 /* Enter сохраняет открытое окно. Shift+Enter в большом поле — новая строка, на кнопках, списках и галочках Enter работает как обычно */
 const SAVE_BTN="#eSave,#aSave,#cSave,#wSave,#tSave,#nSave,#sfSave,#kSave,#ciSave,#accSave";
@@ -2964,7 +2988,7 @@ const SET_ACT={
     if(S[key].some(x=>x.name.toLowerCase()===name.toLowerCase())){toast("Такой уже есть в списке",1);return}
     S[key].push({name,color:$("#new-"+key+"-color").value});commit();toast(key==="suppliers"?`Поставщик «${name}» добавлен`:`Работник «${name}» добавлен`)},
   listDel:el=>{const key=el.dataset.list,x=S[key][+el.dataset.i];
-    confirmBox(`Удалить «${esc(x.name)}» из списка? В уже сохранённых ${key==="suppliers"?"сметах и заказах":"записях ремонта"} имя останется.`,"Удалить",()=>{S[key].splice(+el.dataset.i,1);commit();toast("Удалено из списка")})},
+    confirmBox(`Удалить «${esc(x.name)}» из списка? В уже сохранённых ${key==="suppliers"?"сметах и заказах":"записях ремонта"} имя останется.`,"Удалить",()=>{if(key==="workers"&&ui.master===x.name)ui.master="";S[key].splice(+el.dataset.i,1);commit();toast("Удалено из списка")})},
 
   navMove:el=>{const l=navList(),i=+el.dataset.i,j=i+ +el.dataset.d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];if(l[i].g!==l[j].g){const g=l[i].g;l[i].g=l[j].g;l[j].g=g}prefs.nav=l;savePrefs();render()},
   navHide:el=>{const l=navList(),x=l[+el.dataset.i];if(x.id==="settings")return;x.hidden=!x.hidden;prefs.nav=l;savePrefs();
