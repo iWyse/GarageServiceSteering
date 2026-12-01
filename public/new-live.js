@@ -871,6 +871,8 @@ const Live = (() => {
           const btn = e.currentTarget;
           btn.disabled = true;
           btn.textContent = 'Загружаем…';
+          let done;
+          sweepWhile(new Promise((r) => (done = r)));
           try {
             const before = new Set(S.warehouse.map((w) => w.id));
             await api('POST', '/api/warehouse/import-profitliga', { since });
@@ -898,6 +900,8 @@ const Live = (() => {
             btn.disabled = false;
             btn.textContent = 'Загрузить';
             toast(err.message, 1);
+          } finally {
+            done();
           }
         };
       },
