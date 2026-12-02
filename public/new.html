@@ -1306,7 +1306,7 @@ function enhanceClientSelect(sel){
     const words=q.trim().toUpperCase().split(/\s+/).filter(Boolean),dg=digits(q),isPhone=/^[\d\s()+-]+$/.test(q)&&dg.length>=3;
     const found=all.filter(x=>isPhone&&(x.phone.includes(dg)||x.phone.includes(q.replace(/\D/g,"")))||words.every(w=>x.text.includes(w)||artRaw(w).length>1&&x.key.includes(artRaw(w))));
     const qv=norm(q);shown=[null,...found.slice(0,60)];
-    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.id?cTitle(x.c):x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):"",qv.length>=4&&x.c.vin&&norm(x.c.vin).includes(qv)?`VIN ${esc(x.c.vin)}`:""].filter(Boolean).join(" · ")}</span></div>`
+    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.id?cTitle(x.c):x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):"",vinShown(x.c,qv)?`VIN ${esc(x.c.vin)}`:""].filter(Boolean).join(" · ")}</span></div>`
       :`<div role="option" id="${uid}-0" class="cp-item cp-empty" data-n="0">${esc(emptyLabel)}</div>`).join("")
       +(found.length?found.length>60?`<div class="cp-note">Показаны первые 60 из ${found.length}. Уточните поиск</div>`:"":`<div class="cp-note">Никого не нашли</div>`);
     list.hidden=false;list.scrollTop=0;input.setAttribute("aria-expanded","true");mark(words.length&&found.length?1:-1);
@@ -2874,6 +2874,8 @@ function consForm(it,cat,presetCat){
 const itemPhotos=items=>items.flatMap(i=>i.photos||[]);
 
 /* ================= поиск ================= */
+/* VIN под клиентом: если запрос нашёл его по VIN, а не по имени, телефону, машине или номеру */
+const vinShown=(c,q)=>q.length>=2&&!!c.vin&&norm(c.vin).includes(q)&&(q.length>=4||!norm(c.name+digits(c.phone)+carLine(c)+c.plate+c.tag).includes(q));
 function search(q){
   const box=$("#sres");q=norm(q);
   if(!q){box.hidden=true;return}
@@ -2881,8 +2883,7 @@ function search(q){
   const qu=S.queue.filter(o=>norm(o.name+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).slice(0,3);
   const ar=S.queueArchive.filter(o=>norm(o.name+digits(o.phone||"")+carLine(o)+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).reverse().slice(0,3);
   const wh=S.warehouse.filter(s=>norm(s.name+s.article+s.brand).includes(q)).slice(0,3);
-  const vinHit=v=>q.length>=4&&!!v&&norm(v).includes(q);
-  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}"><span><b>${esc(cTitle(c))}</b><br><span class="sub">${carHtml(c)}</span>${vinHit(c.vin)?`<br><span class="sub vin">VIN ${esc(c.vin)}</span>`:""}</span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}"><span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
+  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}"><span><b>${esc(cTitle(c))}</b><br><span class="sub">${carHtml(c)}</span>${vinShown(c,q)?`<br><span class="sub vin">VIN ${esc(c.vin)}</span>`:""}</span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}"><span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
   box.hidden=false;
 }
 

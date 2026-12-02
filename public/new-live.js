@@ -53,9 +53,20 @@ const Live = (() => {
       this.data = data || {};
     }
   }
-  async function api(method, url, body) {
+  // wait — сколько ждать ответа (мс); без него запрос ждёт сколько угодно.
+  async function api(method, url, body, wait) {
+    const stop = wait ? new AbortController() : null;
+    const timer = stop && setTimeout(() => stop.abort(), wait);
+    try {
+      return await call(method, url, body, stop);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function call(method, url, body, stop) {
     const res = await fetch(url, {
       method,
+      signal: stop ? stop.signal : undefined,
       credentials: 'same-origin',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -487,7 +498,7 @@ const Live = (() => {
     if (filling || pool.length >= 20) return;
     filling = true;
     try {
-      addRange(await api('POST', '/api/new/ids', { count: 40 }));
+      addRange(await api('POST', '/api/new/ids', { count: 40 }, 15000));
     } finally {
       filling = false;
     }
@@ -563,7 +574,7 @@ const Live = (() => {
     if (prefLoading) return;
     prefLoading = true;
     try {
-      const r = await api('GET', PREFS);
+      const r = await api('GET', PREFS, undefined, 15000);
       if (prefTimer || prefBusy || (!first && !quiet())) return;
       if (prefAcc !== null && prefAcc !== r.account) {
         otherAccount();
@@ -646,20 +657,31 @@ const Live = (() => {
   async function start() {
     const note = document.querySelector('#view');
     note.innerHTML = '<div class="empty">Загружаем данные…</div>';
-    try {
-      const myPrefs = loadPrefs(true).catch((err) => {
-        if (err.status === 401) throw err;
-      });
-      const [st] = await Promise.all([api('GET', '/api/new/state'), fill(), myPrefs]);
-      applyState(st);
-    } catch (err) {
-      if (err.status === 401) {
-        location.replace(ENTER);
+    // На телефоне запрос иногда теряется в пути и страница ждала бы его вечно:
+    // ждём не дольше 15 секунд и пробуем ещё раз, всего до трёх попыток.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const myPrefs = loadPrefs(true).catch((err) => {
+          if (err.status === 401) throw err;
+        });
+        const [st] = await Promise.all([api('GET', '/api/new/state', undefined, 15000), myPrefs]);
+        applyState(st);
+        break;
+      } catch (err) {
+        if (err.status === 401) {
+          location.replace(ENTER);
+          return;
+        }
+        if (attempt < 3 && !err.status) {
+          note.innerHTML = '<div class="empty">Связь медленная, пробуем ещё раз…</div>';
+          continue;
+        }
+        note.innerHTML = `<div class="empty">Не удалось загрузить данные: ${err.name === 'AbortError' ? 'сайт долго не отвечает' : esc(err.message)}.<br><br><button class="btn" type="button" onclick="location.reload()">Повторить</button></div>`;
         return;
       }
-      note.innerHTML = `<div class="empty">Не удалось загрузить данные: ${esc(err.message)}.<br><br><button class="btn" type="button" onclick="location.reload()">Повторить</button></div>`;
-      return;
     }
+    // Номера для новых записей подгружаются отдельно: запуск их не ждёт.
+    fill().catch(() => {});
     ready = true;
     render();
     status();
