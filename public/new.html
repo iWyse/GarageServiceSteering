@@ -79,9 +79,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .sres button:last-child{border-bottom:0}
 @media (hover:hover) and (pointer:fine){.sres button:hover{background:var(--surface-2)}}
 .sres .k{margin-left:auto;font-size:14px;color:var(--muted)}
-.live{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
-.live i{width:8px;height:8px;border-radius:50%;background:var(--st-done);box-shadow:0 0 0 3px color-mix(in srgb,var(--st-done) 25%,transparent)}
-.clock{margin-left:auto;text-align:right;line-height:1.15}
+.clock{flex:none;line-height:1.15;white-space:nowrap}
 .clock b{font:600 20px var(--f-display)}
 .clock small{display:block;color:var(--muted);font-size:14px}
 .btn{border:0;border-radius:var(--r);padding:9px 14px;font-weight:600;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
@@ -357,7 +355,9 @@ details.acc>.form{padding:0 12px 12px}
 .to-m .to{cursor:pointer}
 .to-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .to-h h3{flex:1;min-width:0}
-.to dl{grid-template-columns:auto 1fr}
+/* длинное название расходника переносится и не сжимает артикул */
+.to dl{grid-template-columns:fit-content(45%) minmax(0,1fr)}
+.to dt{min-width:0;overflow-wrap:anywhere}
 @container main (max-width:720px){
   .wh-m,.to-m{display:flex}.wh-d,.to-d{display:none}
   .wh-tools .sel{flex:1 1 100%}
@@ -366,8 +366,7 @@ details.acc>.form{padding:0 12px 12px}
 /* шапка и заголовки подстраиваются под ширину рабочей области, а не окна */
 .main{container-type:inline-size;container-name:main}
 .search input{padding-right:64px}
-@container main (max-width:820px){.live{display:none}.search kbd{display:none}.search input{padding-right:12px}.clock small{display:none}}
-@container main (max-width:640px){.clock{display:none}}
+@container main (max-width:820px){.search kbd{display:none}.search input{padding-right:12px}.clock small{display:none}}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
 .head>div:first-child{min-width:0}
 .head .actions{margin-left:0}
@@ -479,7 +478,7 @@ details.acc>.form{padding:0 12px 12px}
   .top .brand-mark{display:grid}
   .top{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
   .content{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:110px}
-  .clock,.live,.top .btn,.search kbd,.top .iconbtn{display:none}
+  .clock,.top .btn,.search kbd,.top .iconbtn{display:none}
   .head h1{font-size:24px}
   .week{grid-template-columns:1fr}
   .week .day{display:none}.week .day.shown{display:flex}
@@ -727,9 +726,6 @@ html.scroll-locked,html.scroll-locked body{overflow:hidden;overscroll-behavior:n
 .final-row input{width:100%;min-width:0;background:var(--bg)}
 .dlg-f{flex:none;max-height:75%;overflow-y:auto}
 /* отчёт: доли мастеров */
-.by-master{display:flex;flex-wrap:wrap;gap:8px}
-.by-master>*{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
-@media (hover:hover) and (pointer:fine){.by-master button:hover{border-color:var(--accent)}}
 .who-list{display:flex;flex-direction:column;gap:2px}
 .who-list>span{display:flex;justify-content:space-between;gap:12px}
 .rc-who{padding-top:6px;border-top:1px dashed var(--border)}
@@ -822,8 +818,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .rep-d td:nth-child(2){min-width:90px}
 .rep-d td:nth-child(3){min-width:120px}
 .rc-date{flex:none;white-space:nowrap}
-.rep-m .who-dot,.by-master .who-dot{min-width:0;white-space:normal;overflow-wrap:anywhere}
-.by-master>*{min-width:0;max-width:100%}
+.rep-m .who-dot{min-width:0;white-space:normal;overflow-wrap:anywhere}
 @container main (max-width:1040px){
   .rep-d{display:none}
   .rep-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));align-items:start}
@@ -972,9 +967,6 @@ html.is-sorting,html.is-sorting *{cursor:grabbing!important}
 .backup-btn{display:flex;align-items:center;justify-content:center;gap:8px;align-self:flex-start}
 .backup-btn svg{width:18px;height:18px;flex:none}
 /* связь с сервером */
-.live[data-st="busy"] i{background:var(--st-progress);box-shadow:none}
-.live[data-st="bad"]{color:var(--urgent);cursor:pointer}
-.live[data-st="bad"] i{background:var(--urgent);box-shadow:none}
 .unsaved-bar{position:fixed;left:0;right:0;top:0;z-index:60;border:0;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:var(--urgent);color:#fff;font-weight:600;text-align:center}
 /* история изменений */
 .release{padding:0}
@@ -1050,8 +1042,7 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   .order-meta-row>strong{margin-left:auto}
   .history-item-head,.rc-top,.rc-who,.who-list>span,.to-h,.cs-item{flex-wrap:wrap}
   .cs-item .nm{flex:1 1 150px}
-  .rep-m .who-dot,.by-master .who-dot{overflow-wrap:break-word;max-width:100%}
-  .by-master>*{flex-wrap:wrap}
+  .rep-m .who-dot{overflow-wrap:break-word;max-width:100%}
   .rc-sums{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .rc-sums>span{min-width:0}
   .rc-sums>span:nth-child(3){grid-column:1/-1}
@@ -1070,12 +1061,15 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   .nav-order .nav-col{width:36px}
 }
 
-/* телефон: плюс справа вверху — новый заказ */
-.top-add{display:none}
+/* кнопка раздела справа вверху */
+.top-add{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:auto;padding:0;border:1px solid transparent;border-radius:var(--r);background:var(--accent);color:var(--accent-ink)}
+.top-add .ta-i{width:25px;height:25px}
+.top-add:has(.ta-p) .ta-i{transform:translate(-4px,4px)}
+.top-add .ta-p{position:absolute;top:3px;right:3px;width:18px;height:18px;padding:2px;border-radius:50%;background:var(--accent)}
+.top-add.top-master{background:var(--surface);border-color:var(--border);color:var(--muted)}
+.menu-item.on{border-color:var(--accent)}
 @media (max-width:820px){
   .top .search{min-width:0}
-  .top-add{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:auto;padding:0;border:0;border-radius:var(--r);background:var(--accent);color:var(--accent-ink)}
-  .top-add svg{width:24px;height:24px}
 }
 /* заказ и запись ремонта на телефоне: сверху «Заказ-наряд» и перенос, снизу «Удалить» и «Сохранить» */
 @media (max-width:820px){
@@ -1109,13 +1103,13 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
 }
 /* узкая карточка: в первой строке время и значок, статус ниже во всю ширину */
 @container appt (max-width:230px){.has-tel .appt .t{padding-right:0}.has-tel .appt .t b{flex:1 0 100%;min-height:26px}}
-/* «Заказы»: плюсик и метла в одной строке с заголовком, метла у правого края */
+/* «Заказы» и «Склад»: иконки в одной строке с заголовком, у правого края */
 .head.q-head{flex-direction:row;align-items:center;flex-wrap:nowrap}
 .q-head>div:first-child{min-width:0}
 .head.q-head .actions{width:auto;margin-left:auto;flex:none;flex-wrap:nowrap}
-.q-add{display:grid;place-items:center;width:38px;height:38px;padding:0}
-.q-add svg{width:20px;height:20px}
-@media (max-width:820px){.q-add{display:none}}
+/* склад: «Журнал» рядом с выбором категории */
+.wh-tools .wh-log{flex:none;min-height:40px}
+@container main (max-width:720px){.wh-tools input[type=search]{flex:1 1 100%}.wh-tools .sel{flex:1 1 0}}
 .broom.sweep{color:var(--accent);border-color:var(--accent)}
 .broom.sweep svg{transform-origin:85% 15%;animation:sweep .6s ease-in-out infinite;animation-delay:var(--sd,0ms)}
 @keyframes sweep{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(18deg)}}
@@ -1165,6 +1159,8 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-broom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3l-7.5 7.5M10 8l6 6M10 8c-1.500 2.500-4 4-7 4.500l8.500 8.500c.5-3 2-5.500 4.500-7M7 16.500l2.500-2.500"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.500v3a2 2 0 0 1-2.200 2A18 18 0 0 1 2.500 5.200 2 2 0 0 1 4.500 3h3a1.500 1.500 0 0 1 1.500 1.300c.1 1 .4 1.900.7 2.700a1.500 1.500 0 0 1-.4 1.600L8 9.900a14 14 0 0 0 6.100 6.100l1.300-1.300a1.500 1.500 0 0 1 1.600-.4c.8.3 1.700.6 2.700.7a1.500 1.500 0 0 1 1.300 1.500z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.800-4.500A2 2 0 0 1 8.700 5h6.600a2 2 0 0 1 1.900 1.500L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2zM5.500 17v2.500M18.500 17v2.500M7 14h.010M17 14h.010"/></symbol>
+  <symbol id="i-master" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12M8 8a4 4 0 0 1 8 0M8 8v1.500a4 4 0 0 0 8 0V8M4.500 21c0-4 3-6 7.500-6s7.500 2 7.500 6M12 2.500V4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
@@ -1183,14 +1179,12 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   <div class="main">
     <header class="top">
       <span class="brand-mark"><svg><use href="#i-wheel"/></svg></span>
+      <div class="clock"><b class="num" id="clkT">--:--</b><small id="clkD"></small></div>
       <div class="search"><svg><use href="#i-search"/></svg>
         <input id="q" type="search" placeholder="Номер, VIN, телефон, тег, артикул" autocomplete="off" aria-label="Поиск по всей базе"><kbd>Ctrl K</kbd>
         <div class="sres" id="sres" hidden></div>
       </div>
-      <span class="live" title="Изменения с других устройств появляются сами"><i></i><span>Загрузка…</span></span>
-      <div class="clock"><b class="num" id="clkT">--:--</b><small id="clkD"></small></div>
-      <button class="btn" type="button" data-act="newAppt">+ Запись</button>
-      <button class="top-add" type="button" data-act="newQueue" title="Новый заказ" aria-label="Новый заказ"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="top-add" id="topAct" type="button" hidden></button>
       <button class="btn ghost exit-top" type="button" data-act="logout" title="Выйти" aria-label="Выйти"><svg aria-hidden="true"><use href="#i-exit"/></svg><span>Выйти</span></button>
     </header>
     <main class="content" id="view"><div class="empty">Загружаем данные…</div></main>
@@ -1359,7 +1353,18 @@ const shown=parts=>parts.filter(p=>p.included!==false&&(!p.analogGroup||p.analog
 const sums=r=>{const w=r.works.filter(x=>x.included!==false).reduce((s,x)=>s+(+x.price||0),0),p=shown(r.parts).reduce((s,x)=>s+(+x.price||0),0),a=+r.advance||0;return{w,p,a,total:Math.max(0,w+p-a)}};
 
 /* ================= navigation ================= */
+/* кнопка справа вверху: у каждого раздела своё действие и своя иконка. Где добавлять нечего, её нет */
+const TOP_ACT={schedule:["newAppt","Новая запись","i-cal"],queue:["newQueue","Новый заказ","i-orders"],clients:["newClient","Новый клиент","i-clients"],to:["newTo","Новая машина в ТО","i-car"],warehouse:["newWh","Новая позиция на склад","i-shelf"],consumables:["newCons","Новый расходник","i-bolt"],notes:["newNote","Новая заметка","i-note"],report:["pickMaster","Выбрать мастера","i-master"]};
+function renderTop(){
+  const b=$("#topAct"),a=TOP_ACT[ui.view];
+  b.hidden=!a;if(!a)return;
+  const [act,title,ic]=a,rep=ui.view==="report",name=rep&&ui.master?`Мастер: ${ui.master}`:title;
+  b.dataset.act=act;b.title=name;b.setAttribute("aria-label",name);
+  b.classList.toggle("top-master",rep);b.style.color=rep&&ui.master?workerColor(ui.master)||"var(--accent2)":"";
+  if(b.dataset.ic!==ic){b.dataset.ic=ic;b.innerHTML=`<svg class="ta-i" aria-hidden="true"><use href="#${ic}"/></svg>${rep?"":`<svg class="ta-p" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>`}`}
+}
 function renderNav(){
+  renderTop();
   $("#sideNav").innerHTML=navGroups().map(g=>`<div class="nav-group">${g.g?`<h6>${esc(g.g)}</h6>`:""}${g.items.map(([id,n,ic,cnt,hot,col])=>{const c=cnt?cnt():0;return`<button type="button" class="nav-btn ${col?"has-c":""}" ${col?`style="--nc:${col}"`:""} data-go="${id}" ${ui.view===id?'aria-current="page"':""}><svg><use href="#${ic}"/></svg>${n}${c?`<span class="count ${hot?"hot":""}">${c}</span>`:""}</button>`}).join("")}</div>`).join("");
   const unread=S.requests.filter(r=>!r.is_read).length;
   $("#tabbar").innerHTML=tabsList().map(([id,n,ic,col])=>{const cur=ui.view===id||(id==="more"&&!tabsList().some(t=>t[0]===ui.view));const b=id==="queue"?S.queue.length:id==="notes"?urgentCount():id==="more"?unread+(tabsList().some(t=>t[0]==="notes")?0:urgentCount()):0;return`<button type="button" class="${col?"has-c":""}" ${col?`style="--nc:${col}"`:""} data-go="${id}" ${cur?'aria-current="page"':""}><svg><use href="#${ic}"/></svg><span class="tl">${n}</span>${b?`<span class="badge">${b}</span>`:""}</button>`}).join("");
@@ -1399,7 +1404,7 @@ function sweepWhile(job){
 }
 function vQueue(){
   const arch=ui.qf==="archive",list=arch?[...S.queueArchive].sort((a,b)=>(b.archived_at||"").localeCompare(a.archived_at||"")||b.id-a.id):S.queue.filter(o=>ui.qf==="all"||qStatus(o)===ui.qf).sort((a,b)=>b.id-a.id);
-  return head("Заказы","Клиенты, которым заказаны запчасти",`<button class="btn q-add" type="button" data-act="newQueue" title="Новый заказ" aria-label="Новый заказ"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plSync" title="Проверить приход (ПЛ)" aria-label="Проверить приход (ПЛ)"><svg aria-hidden="true"><use href="#i-broom"/></svg></button>`).replace('class="head"','class="head q-head"')+
+  return head("Заказы","Клиенты, которым заказаны запчасти",`<button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plSync" title="Проверить приход (ПЛ)" aria-label="Проверить приход (ПЛ)"><svg aria-hidden="true"><use href="#i-broom"/></svg></button>`).replace('class="head"','class="head q-head"')+
   `<div class="toolbar q-tools"><select id="qfSel" class="sel" aria-label="Какие заказы показать">${[["all","Все"],["waiting","В ожидании"],["arrived","Запчасти пришли"],["archive","Архив"]].map(([k,n])=>`<option value="${k}" ${ui.qf===k?"selected":""}>${n} · ${k==="archive"?S.queueArchive.length:k==="all"?S.queue.length:S.queue.filter(o=>qStatus(o)===k).length}</option>`).join("")}</select></div>
   <div class="orders">${list.map(o=>oCard(o)).join("")||`<div class="empty">${arch?"В архиве пусто. Сюда попадают удалённые заказы.":"Пока нет ни одного заказа с таким статусом."}</div>`}</div>`;
 }
@@ -1415,9 +1420,9 @@ function vClients(){
   const q=norm(ui.cq);
   const sorters={upd:(a,b)=>b.updated_at.localeCompare(a.updated_at),updAsc:(a,b)=>a.updated_at.localeCompare(b.updated_at),name:(a,b)=>hasName(b)-hasName(a)||cTitle(a).localeCompare(cTitle(b),"ru"),car:(a,b)=>carLine(a).localeCompare(carLine(b))};
   const list=S.clients.filter(c=>!q||norm(c.name+c.phone+digits(c.phone)+carLine(c)+c.plate+c.vin+c.tag).includes(q)).sort(sorters[ui.sort]);
-  return head("Клиенты",`${S.clients.length} в базе`,`<button class="btn" type="button" data-act="newClient">+ Новый клиент</button>`)+
+  return head("Клиенты",`${S.clients.length} в базе`)+
   `<div class="toolbar cl-tools"><input id="cq" class="inp" type="search" placeholder="Поиск: имя, телефон, номер авто, VIN…" value="${esc(ui.cq)}" aria-label="Поиск клиентов"><select id="sortSel" class="sel" aria-label="Сортировка"><option value="name" ${ui.sort==="name"?"selected":""}>По имени клиента</option><option value="car" ${ui.sort==="car"?"selected":""}>По алфавиту машин</option><option value="upd" ${ui.sort==="upd"?"selected":""}>↓ Дата редактирования</option><option value="updAsc" ${ui.sort==="updAsc"?"selected":""}>↑ Дата редактирования</option></select></div>
-  ${list.length?"":`<div class="empty panel">${S.clients.length?"Никого не нашли. Проверьте номер или VIN.":"Пока нет ни одного клиента. Добавьте первого — кнопка выше."}</div>`}
+  ${list.length?"":`<div class="empty panel">${S.clients.length?"Никого не нашли. Проверьте номер или VIN.":"Пока нет ни одного клиента. Добавьте первого — кнопка справа вверху."}</div>`}
   <div class="cl-m">${list.map(c=>`<div class="cl-card" data-act="client" data-id="${c.id}" role="button" tabindex="0">
     <div class="cl-top"><b>${esc(cTitle(c))}</b><span class="sub num" title="Изменён">${dm(c.updated_at)}</span></div>
     ${carLine(c)?`<div class="cl-car">${carHtml(c)}</div>`:""}
@@ -1451,10 +1456,10 @@ function vWarehouse(){
   const groups=ui.wcat==="Все"?[...new Set(list.map(catOf))].sort((a,b)=>(b===NEW_GROUP)-(a===NEW_GROUP)):[ui.wcat];
   const nw=S.warehouse.filter(s=>s.is_new).length;
   const qtyCls=s=>s.qty===0?"qty-zero":s.qty<2?"qty-low":"";
-  return head("Склад",`${S.warehouse.length} позиций${nw?` · ${nw} новых ждут разбора`:""}`,`<button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plImport" title="Загрузить из Профит-Лиги" aria-label="Загрузить из Профит-Лиги"><svg aria-hidden="true"><use href="#i-broom"/></svg></button><button class="btn ghost" type="button" data-act="stockLog">Журнал</button><button class="iconbtn" type="button" data-act="whCats" title="Категории склада" aria-label="Категории склада">${ICON_GEAR}</button><button class="btn" type="button" data-act="newWh">+ На склад</button>`)+
-  `<div class="toolbar wh-tools"><input id="wq" class="inp" type="search" placeholder="Поиск по складу: название, фирма, артикул" value="${esc(ui.wq)}" aria-label="Поиск по складу"><select id="wcatSel" class="sel" aria-label="Категория">${cats.map(c=>`<option value="${esc(c)}" ${ui.wcat===c?"selected":""}>${c==="Все"?"Все категории":esc(c)} · ${count(c)}</option>`).join("")}</select></div>
+  return head("Склад",`${S.warehouse.length} позиций${nw?` · ${nw} новых ждут разбора`:""}`,`<button class="iconbtn broom ${sweepAt?"sweep":""}" style="--sd:-${sweepAt?Date.now()-sweepAt:0}ms" type="button" data-act="plImport" title="Загрузить из Профит-Лиги" aria-label="Загрузить из Профит-Лиги"><svg aria-hidden="true"><use href="#i-broom"/></svg></button><button class="iconbtn" type="button" data-act="whCats" title="Категории склада" aria-label="Категории склада">${ICON_GEAR}</button>`).replace('class="head"','class="head q-head"')+
+  `<div class="toolbar wh-tools"><input id="wq" class="inp" type="search" placeholder="Поиск по складу: название, фирма, артикул" value="${esc(ui.wq)}" aria-label="Поиск по складу"><select id="wcatSel" class="sel" aria-label="Категория">${cats.map(c=>`<option value="${esc(c)}" ${ui.wcat===c?"selected":""}>${c==="Все"?"Все категории":esc(c)} · ${count(c)}</option>`).join("")}</select><button class="btn ghost wh-log" type="button" data-act="stockLog">Журнал</button></div>
   ${freshItems().length?`<button type="button" class="btn danger wh-clean" data-act="whClean">Удалить новые запчасти · ${freshItems().length}</button>`:""}
-  ${list.length?"":`<div class="empty panel">${S.warehouse.length?"Ничего не нашли. Измените поиск или категорию.":"На складе пока ничего нет. Добавьте первую запчасть — кнопка выше."}</div>`}
+  ${list.length?"":`<div class="empty panel">${S.warehouse.length?"Ничего не нашли. Измените поиск или категорию.":"На складе пока ничего нет. Добавьте первую запчасть — кнопка справа вверху."}</div>`}
   <div class="wh-m">${groups.map(g=>`${ui.wcat==="Все"?`<h3 class="wh-group">${esc(g)}</h3>`:""}${list.filter(s=>catOf(s)===g).map(s=>`<div class="wh-card" data-act="wh" data-id="${s.id}" role="button" tabindex="0">
     <div class="wh-top"><b>${esc(s.name)}</b>${s.is_new?'<span class="new-badge">Новая</span>':""}</div>
     ${s.fits?`<div class="sub">Подходит: ${lt(s.fits)}</div>`:""}${s.note?`<div class="sub">${lt(s.note)}</div>`:""}
@@ -1473,9 +1478,9 @@ function vTO(){
   const art=a=>a?`<span class="art">${esc(a)}</span>${copyBtn(a)}`:"";
   const filt=(b,a)=>!b&&!a?"—":`${b?esc(b)+" ":""}${art(a)}`;
   const oil=t=>t.oil_article?`${t.oil_spec?esc(t.oil_spec)+" — ":""}${art(t.oil_article)}`:(t.oil_spec?esc(t.oil_spec):"—");
-  return head("ТО","Масло и фильтры по каждой марке и модели",`<button class="btn" type="button" data-act="newTo">+ Добавить машину</button>`)+
+  return head("ТО","Масло и фильтры по каждой марке и модели")+
   `<div class="toolbar cl-tools"><input id="toq" class="inp" type="search" placeholder="Поиск: марка, модель, тег…" value="${esc(ui.toq)}" aria-label="Поиск по ТО"><select id="toMake" class="sel" aria-label="Марка авто"><option value="">Все марки</option>${makes.map(m=>`<option value="${esc(m)}" ${ui.tomake===m?"selected":""}>${esc(m)}</option>`).join("")}</select></div>
-  ${list.length?"":`<div class="empty panel">${S.to.length?"Ничего не нашли.":"Пока нет ни одной марки. Добавьте первую — кнопка выше."}</div>`}
+  ${list.length?"":`<div class="empty panel">${S.to.length?"Ничего не нашли.":"Пока нет ни одной марки. Добавьте первую — кнопка справа вверху."}</div>`}
   <div class="to-m">${list.map(t=>`<article class="to" data-act="to" data-id="${t.id}" role="button" tabindex="0"><div class="to-h"><h3>${carHtml(t)}</h3>${t.tag?`<span class="tag">${esc(t.tag)}</span>`:""}</div><dl>
    <dt>Масло</dt><dd>${oil(t)}${t.oil_volume?` <span class="sub">· ${esc(t.oil_volume)}</span>`:""}</dd>
    <dt>Масляный</dt><dd>${filt(t.oil_filter_brand,t.oil_filter_article)}</dd><dt>Воздушный</dt><dd>${filt(t.air_filter_brand,t.air_filter_article)}</dd><dt>Салонный</dt><dd>${filt(t.cabin_filter_brand,t.cabin_filter_article)}</dd>
@@ -1484,7 +1489,7 @@ function vTO(){
 
 /* ---------- Расходники: шестерёнка вместо трёх кнопок ---------- */
 function vConsumables(){
-  return head("Расходники","Разделы → категории → позиции",`<button class="btn ghost" type="button" data-act="newSec">+ Раздел</button><button class="btn" type="button" data-act="newCons">+ Расходник</button>`)+
+  return head("Расходники","Разделы → категории → позиции",`<button class="btn ghost" type="button" data-act="newSec">+ Раздел</button>`)+
   (S.cons.length?`<div class="cs-list">${S.cons.map(s=>`<section class="cs-sec">
     <div class="cs-sec-h"><h2>${esc(s.name)}</h2><button class="gear" type="button" data-act="secMenu" data-id="${s.id}" title="Настройки раздела" aria-label="Настройки раздела «${esc(s.name)}»">${ICON_GEAR}</button></div>
     <div class="cs-cats">${s.cats.map(c=>`<div class="cs-cat">
@@ -1493,7 +1498,7 @@ function vConsumables(){
     </div>`).join("")||`<p class="cs-empty" style="padding:0">Добавьте категорию в этот раздел.</p>`}</div></section>`).join("")}</div>`:`<div class="empty">Пока нет ни одного раздела расходников. Начните с кнопки «+ Раздел» выше.</div>`);
 }
 function menuDialog(title,items){
-  openLayer({title,center:true,body:`<div class="menu-list">${items.map((it,i)=>`<button type="button" class="menu-item ${it.danger?"danger":""}" data-mi="${i}">${it.label}</button>`).join("")}</div>`,
+  openLayer({title,center:true,body:`<div class="menu-list">${items.map((it,i)=>`<button type="button" class="menu-item ${it.danger?"danger":""} ${it.on?"on":""}" ${it.on===undefined?"":`aria-pressed="${it.on}"`} data-mi="${i}">${it.label}</button>`).join("")}</div>`,
    onMount:el=>el.querySelectorAll("[data-mi]").forEach(b=>b.onclick=()=>{closeTop();items[b.dataset.mi].run()})});
 }
 
@@ -1504,7 +1509,7 @@ function vRequests(){
 const noteThumbs=n=>n.photos?.length?`<div class="ph-grid">${n.photos.map((id,i)=>photoThumb(id,`data-act="notePhoto" data-id="${n.id}" data-i="${i}"`,i+1)).join("")}</div>`:"";
 function vNotes(){
   const list=[...S.notes].sort((a,b)=>(b.tag==="urgent")-(a.tag==="urgent")||b.updated.localeCompare(a.updated)||b.id-a.id);
-  return head("Заметки","Срочные всегда сверху",`<button class="btn" type="button" data-act="newNote">Добавить заметку</button>`)+`<section class="panel"><ul class="list">${list.map(n=>n.tag==="auto"?`<li class="note-auto"><div class="body">${pill(["Автоматически","var(--accent2)"])} <span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div></div><button class="mini" type="button" data-act="delAutoNote" data-id="${n.id}" title="Убрать" aria-label="Убрать заметку">✕</button></li>`:`<li class="note-li ${n.tag==="urgent"?"note-urgent":""}" data-act="note" data-id="${n.id}"><div class="body">${n.tag==="urgent"?pill(["Срочно","var(--urgent)"])+" ":""}<span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div>${noteThumbs(n)}</div>${n.stockItem&&S.warehouse.some(w=>w.id===n.stockItem)?`<button class="btn ghost sm" type="button" data-act="wh" data-id="${n.stockItem}">Открыть позицию</button>`:""}<button class="btn ghost sm" type="button" data-act="note" data-id="${n.id}">Изменить</button></li>`).join("")||`<li class="empty" style="display:block">Пока нет заметок</li>`}</ul></section>`;
+  return head("Заметки","Срочные всегда сверху")+`<section class="panel"><ul class="list">${list.map(n=>n.tag==="auto"?`<li class="note-auto"><div class="body">${pill(["Автоматически","var(--accent2)"])} <span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div></div><button class="mini" type="button" data-act="delAutoNote" data-id="${n.id}" title="Убрать" aria-label="Убрать заметку">✕</button></li>`:`<li class="note-li ${n.tag==="urgent"?"note-urgent":""}" data-act="note" data-id="${n.id}"><div class="body">${n.tag==="urgent"?pill(["Срочно","var(--urgent)"])+" ":""}<span style="white-space:pre-line">${lt(n.text)}</span><div class="sub">${dm(n.updated)}${n.time?" · "+n.time:""}</div>${noteThumbs(n)}</div>${n.stockItem&&S.warehouse.some(w=>w.id===n.stockItem)?`<button class="btn ghost sm" type="button" data-act="wh" data-id="${n.stockItem}">Открыть позицию</button>`:""}<button class="btn ghost sm" type="button" data-act="note" data-id="${n.id}">Изменить</button></li>`).join("")||`<li class="empty" style="display:block">Пока нет заметок</li>`}</ul></section>`;
 }
 
 function reportRows(){
@@ -1512,15 +1517,13 @@ function reportRows(){
   return S.repairs.filter(r=>r.in_report&&!r.report_hidden).map(r=>({r,d:r.date,c:client(r.client_id)})).filter(x=>x.d>=st&&x.d<=e&&(!ui.master||recordMasters(x.r).has(ui.master))).sort((a,b)=>a.d.localeCompare(b.d));
 }
 function vReport(){
-  const rows=reportRows(),masters=S.workers.map(w=>w.name);
-  /* мастера не из настроек можно выбрать нажатием на его сумму ниже: тогда в списке должно быть его имя */
-  if(ui.master&&!masters.includes(ui.master))masters.push(ui.master);
+  const masters=S.workers.map(w=>w.name);
+  if(ui.master&&!masters.includes(ui.master)){ui.master="";renderTop()}
+  const rows=reportRows();
   const W=r=>sumWorksForReport(r,ui.master),Pp=r=>sumItems(r.parts);
-  const byMaster=ui.master?[]:[...masterTotals(rows.map(x=>x.r))].filter(([n,v])=>n||v).sort((a,b)=>b[1]-a[1]);
   const tw=rows.reduce((s,x)=>s+W(x.r),0),tp=rows.reduce((s,x)=>s+Pp(x.r),0);
   return head("Отчёт",`Выполненные работы за неделю ${weekLabel(ui.rweek)}`,`<div class="weeknav"><button class="btn ghost sm" type="button" data-act="rweek" data-d="-7" aria-label="Предыдущая неделя">←</button><b>${weekLabel(ui.rweek)}</b><button class="btn ghost sm" type="button" data-act="rweek" data-d="7" aria-label="Следующая неделя">→</button></div><select id="masterSel" class="sel" aria-label="Мастер"><option value="">Все мастера</option>${masters.map(m=>`<option ${ui.master===m?"selected":""}>${esc(m)}</option>`).join("")}</select>`)+
   (ui.master?`<div class="rep-master">Мастер: <b style="color:${workerColor(ui.master)||"var(--accent2)"}">${esc(ui.master)}</b><button class="mini" type="button" data-act="clearMaster" title="Показать всех мастеров" aria-label="Показать всех мастеров">✕</button></div>`:"")+
-  (byMaster.length?`<section class="by-master" aria-label="Работы по мастерам за неделю">${byMaster.map(([n,v])=>n?`<button type="button" data-act="setMaster" data-m="${esc(n)}" title="Показать только работы мастера">${workerTag(n)}<b class="num nw">${fmtMoney(v)}</b></button>`:`<div><span class="sub">Без мастера</span><b class="num nw">${fmtMoney(v)}</b></div>`).join("")}</section>`:"")+
   `<div class="rep-m">
     <div class="rep-total"><div><span>Работы</span><b class="num">${fmtMoney(tw)}</b></div><div><span>Запчасти</span><b class="num">${fmtMoney(tp)}</b></div></div>
     ${rows.map(({r,d,c})=>`<div class="rep-card" data-act="reportDoc" data-id="${r.id}" role="button" tabindex="0"><div class="rc-top"><span class="rc-date num">${DOW[(pdate(d).getDay()+6)%7]||"Вс"}, ${dm(d)}</span>${c?.tag?`<span class="tag">${esc(c.tag)}</span>`:""}<button class="mini" type="button" data-act="reportHide" data-id="${r.id}" title="Убрать из отчёта" aria-label="Убрать из отчёта">✕</button></div>${carHtml(c)?`<div class="rc-car">${carHtml(c)}</div>`:""}${r.title?.trim()?`<div class="rc-title sub">${esc(r.title)}</div>`:""}<div class="rc-sums"><span>Работы<b class="num">${fmtMoney(W(r))}</b></span><span>Запчасти<b class="num">${fmtMoney(Pp(r))}</b></span>${ui.master||recordMasters(r).size>1?"":`<span>Мастер<b>${masterHtml(r)}</b></span>`}</div>${!ui.master&&recordMasters(r).size>1?`<div class="rc-who">${masterHtml(r)}</div>`:""}</div>`).join("")||`<div class="empty">За эту неделю выполненных работ нет.</div>`}
@@ -2856,7 +2859,10 @@ const ACT={
   newNote:()=>noteForm(null),
   /* нажатие на саму заметку: ссылка в тексте и выделение текста заметку не открывают */
   note:(el,e)=>{if(el.tagName==="LI"){const s=getSelection();if(e?.target.closest("a")||s&&!s.isCollapsed&&s.containsNode(el,true))return}noteForm(S.notes.find(n=>n.id==el.dataset.id))},
-  setMaster:el=>{ui.master=el.dataset.m;render()},
+  pickMaster:()=>{
+    if(!S.workers.length){toast("Добавьте работников в «Настройках»",1);return}
+    const pick=n=>({label:n?workerTag(n):"Все мастера",on:ui.master===n,run:()=>{ui.master=n;render()}});
+    menuDialog("Мастер",[pick(""),...S.workers.map(w=>pick(w.name))])},
   clearMaster:()=>{ui.master="";render()},
   rweek:el=>{ui.rweek=addDays(ui.rweek,+el.dataset.d);render()},
   reportDoc:(el,e)=>{if(e.target.closest("[data-act=reportHide]"))return;const r=S.repairs.find(x=>x.id==el.dataset.id);orderDoc(r,"repair",{showSupplier:true})},

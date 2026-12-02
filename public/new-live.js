@@ -449,25 +449,15 @@ const Live = (() => {
     };
   }
 
-  /* ---------- индикатор «Онлайн» ---------- */
+  /* ---------- состояние сохранения: видна только полоса о несохранённых изменениях ---------- */
   function status() {
-    const el = document.querySelector('.top .live');
-    if (!el) return;
-    const st = held
-      ? ['bad', 'Не сохранено']
-      : lost
-        ? ['bad', batch ? 'Нет связи, не сохранено' : 'Нет связи']
-        : batch || timer
-          ? ['busy', 'Сохраняем…']
-          : ['ok', 'Онлайн'];
-    el.dataset.st = st[0];
-    el.innerHTML = `<i></i><span>${st[1]}</span>`;
+    document.documentElement.dataset.sync = held || lost ? 'bad' : batch || timer ? 'busy' : 'ok';
     const bar = document.querySelector('.unsaved-bar');
     bar.hidden = !(held || (lost && batch));
     if (!bar.hidden) bar.textContent = held ? 'Изменения не сохранены. Нажмите, чтобы решить, что с ними делать' : 'Нет связи. Изменения сохранятся, когда она появится — не закрывайте страницу';
   }
   document.addEventListener('click', (e) => {
-    if (!held || !e.target.closest('.live, .unsaved-bar')) return;
+    if (!held || !e.target.closest('.unsaved-bar')) return;
     const err = held;
     held = null;
     ask(err);
