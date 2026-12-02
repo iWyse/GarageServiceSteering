@@ -1139,6 +1139,24 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
 .wh-group:first-child{margin-top:0}
 .wc-row>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 #wcDel:disabled{opacity:.5}
+/* мигающий курсор только в полях ввода, а не где попало */
+body{caret-color:transparent}
+input,textarea,select,[contenteditable]{caret-color:auto}
+/* карточка заказа: когда придут запчасти */
+.ocard .eta{font-size:14px;font-weight:600;color:var(--accent2)}
+.ocard .eta.late{color:var(--urgent)}
+/* строка запчасти: «на складе» и «аналог» — иконки, место отдано названию */
+.row-ico{display:grid;place-items:center;padding:0!important;width:40px;height:38px;justify-self:center}
+.row-ico svg{width:20px;height:20px}
+.row-received-btn.row-ico.active{color:#fff}
+.repair-row-line1.repair-row-line1-supply,.repair-rows-header.repair-rows-header-supply{grid-template-columns:26px minmax(160px,1fr) 76px 70px 110px 160px 110px 40px 40px 30px}
+@container dlg (min-width:781px) and (max-width:1079px){
+  .repair-row-line1.repair-row-line1-supply{grid-template-columns:26px repeat(5,minmax(0,1fr)) 40px 40px;grid-template-areas:"inc name name name price qty qty rm" ". brand art art sup sup recv anlg"}
+}
+@container dlg (max-width:780px){
+  .repair-row-line1.repair-row-line1-supply{grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 40px 40px;grid-template-areas:"inc name name name rm" ". price qty qty ." ". brand art art ." ". sup sup recv anlg"}
+}
+.hint-ico{width:16px;height:16px;vertical-align:-3px;color:var(--st-done)}
 .tel-link{color:var(--text);font-weight:600;display:inline-block;padding:6px 0}
 </style>
 
@@ -1161,6 +1179,8 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.500v3a2 2 0 0 1-2.200 2A18 18 0 0 1 2.500 5.200 2 2 0 0 1 4.500 3h3a1.500 1.500 0 0 1 1.500 1.300c.1 1 .4 1.900.7 2.700a1.500 1.500 0 0 1-.4 1.600L8 9.900a14 14 0 0 0 6.100 6.100l1.300-1.300a1.500 1.500 0 0 1 1.600-.4c.8.3 1.700.6 2.700.7a1.500 1.500 0 0 1 1.300 1.500z"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.800-4.500A2 2 0 0 1 8.700 5h6.600a2 2 0 0 1 1.900 1.500L19 11M5 11h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2zM5.500 17v2.500M18.500 17v2.500M7 14h.010M17 14h.010"/></symbol>
   <symbol id="i-master" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12M8 8a4 4 0 0 1 8 0M8 8v1.500a4 4 0 0 0 8 0V8M4.500 21c0-4 3-6 7.500-6s7.500 2 7.500 6M12 2.500V4"/></symbol>
+  <symbol id="i-recv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.500l9-4.500 9 4.500v9L12 21l-9-4.500z"/><path d="M8.500 12.500l2.500 2.500 4.500-5"/></symbol>
+  <symbol id="i-analog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14M15 4.500L18.500 8 15 11.500M20 16H6M9 12.500L5.500 16 9 19.500"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
@@ -1285,8 +1305,8 @@ function enhanceClientSelect(sel){
   const open=q=>{
     const words=q.trim().toUpperCase().split(/\s+/).filter(Boolean),dg=digits(q),isPhone=/^[\d\s()+-]+$/.test(q)&&dg.length>=3;
     const found=all.filter(x=>isPhone&&(x.phone.includes(dg)||x.phone.includes(q.replace(/\D/g,"")))||words.every(w=>x.text.includes(w)||artRaw(w).length>1&&x.key.includes(artRaw(w))));
-    shown=[null,...found.slice(0,60)];
-    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.id?cTitle(x.c):x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):""].filter(Boolean).join(" · ")}</span></div>`
+    const qv=norm(q);shown=[null,...found.slice(0,60)];
+    list.innerHTML=shown.map((x,i)=>x?`<div role="option" id="${uid}-${i}" class="cp-item" data-n="${i}"><b>${esc(x.c.id?cTitle(x.c):x.o.textContent)}</b>${carHtml(x.c)}<span class="sub">${[x.c.phone?fmtPhone(x.c.phone):"",x.c.tag?esc(x.c.tag):"",qv.length>=4&&x.c.vin&&norm(x.c.vin).includes(qv)?`VIN ${esc(x.c.vin)}`:""].filter(Boolean).join(" · ")}</span></div>`
       :`<div role="option" id="${uid}-0" class="cp-item cp-empty" data-n="0">${esc(emptyLabel)}</div>`).join("")
       +(found.length?found.length>60?`<div class="cp-note">Показаны первые 60 из ${found.length}. Уточните поиск</div>`:"":`<div class="cp-note">Никого не нашли</div>`);
     list.hidden=false;list.scrollTop=0;input.setAttribute("aria-expanded","true");mark(words.length&&found.length?1:-1);
@@ -1408,12 +1428,39 @@ function vQueue(){
   `<div class="toolbar q-tools"><select id="qfSel" class="sel" aria-label="Какие заказы показать">${[["all","Все"],["waiting","В ожидании"],["arrived","Запчасти пришли"],["archive","Архив"]].map(([k,n])=>`<option value="${k}" ${ui.qf===k?"selected":""}>${n} · ${k==="archive"?S.queueArchive.length:k==="all"?S.queue.length:S.queue.filter(o=>qStatus(o)===k).length}</option>`).join("")}</select></div>
   <div class="orders">${list.map(o=>oCard(o)).join("")||`<div class="empty">${arch?"В архиве пусто. Сюда попадают удалённые заказы.":"Пока нет ни одного заказа с таким статусом."}</div>`}</div>`;
 }
+/* когда придут все запчасти: «Дата заказа» + «Срок поставки» («2-3 дня», «5 рабочих дней», «к среде», «до 05.12»).
+   Если считать не от чего — ничего не пишем */
+const WEEKDAYS=[["воскрес",0],["понедел",1],["вторник",2],["сред",3],["четверг",4],["пятниц",5],["суббот",6]];
+function etaDue(o){
+  const s=String(o.parts_eta||"").toLowerCase().replace(/ё/g,"е"),base=o.date&&pdate(o.date);
+  if(!s.trim())return null;
+  const m=s.match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/);
+  if(m){const ref=base||new Date(),y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):ref.getFullYear();let d=new Date(y,+m[2]-1,+m[1]);
+    if(!m[3]&&d<addDays(ref,-60))d=new Date(y+1,+m[2]-1,+m[1]);return d.getDate()===+m[1]?d:null}
+  if(!base)return null;
+  if(/послезавтра/.test(s))return addDays(base,2);
+  if(/завтра/.test(s))return addDays(base,1);
+  const wd=WEEKDAYS.find(([w])=>s.includes(w));
+  if(wd){let d=addDays(base,1);while(d.getDay()!==wd[1])d=addDays(d,1);return d}
+  const n=s.match(/(\d+)\s*(?:[-–—]|до)?\s*(\d+)?\s*(раб\S*\s*)?(дн|день|дня|недел|нед)/);
+  if(!n)return null;
+  let k=+(n[2]||n[1]);if(/^нед/.test(n[4]))return addDays(base,k*7);
+  if(!n[3])return addDays(base,k);
+  let d=base;while(k>0){d=addDays(d,1);if(d.getDay()%6)k--}
+  return d;
+}
+function etaLine(o){
+  if(o.archived_at||!o.parts.length||qStatus(o)!=="waiting")return"";
+  const d=etaDue(o);if(!d)return"";
+  const late=iso(d)<TODAY,txt=`${pad2(d.getDate())}.${pad2(d.getMonth()+1)}`;
+  return`<div class="eta ${late?"late":""}">${late?`Всё должно было прийти к ${txt}`:`Всё придёт к ${txt}`}</div>`;
+}
 function oCard(o){
   const hits=o.parts.filter(p=>inStock(p.article)),bad=o.parts.filter(p=>p.pl==="bad");
-  return`<button type="button" class="ocard" data-act="${o.archived_at?"qarch":"queue"}" data-id="${o.id}"><div class="row">${plate(o.plate)}<span class="tag">${esc(o.tag||"без тега")}</span>${o.archived_at?pill([`В архиве с ${dmy(o.archived_at)}`,"var(--muted)"]):qPill(o)}</div>
+  return`<button type="button" class="ocard" data-act="${o.archived_at?"qarch":"queue"}" data-id="${o.id}"><div class="row">${o.tag?.trim()?`<span class="tag">${esc(o.tag)}</span>`:""}${o.archived_at?pill([`В архиве с ${dmy(o.archived_at)}`,"var(--muted)"]):qPill(o)}</div>
   <div>${o.title?.trim()?`<h3>${esc(o.title)}</h3>`:""}<div class="sub">${[carHtml(o),hasName(o)?esc(o.name):carLine(o)?"":esc(cTitle(o)),o.date?`заказ ${dm(o.date)}`:""].filter(Boolean).join(" · ")}</div></div>
   <ul class="plist">${o.parts.map(p=>`<li><span class="tick ${p.received?"on":inStock(p.article)?"on stock":""}" title="${p.received?"Пришла":inStock(p.article)?"Есть на складе":"Ещё не пришла"}">${partReady(p)?TICK:""}</span><span class="nm">${esc(p.name)}${p.qty>1?` ×${p.qty}`:""}</span>${p.pl?`<i class="pl" style="--c:${PL[p.pl][1]}" title="Профит-Лига: ${PL[p.pl][0]}"></i>`:""}<span class="art ${inStock(p.article)?"instock":""}">${esc(p.article)}</span>${p.supplier?`<span class="sup" style="color:${supColor(p.supplier)||"var(--muted)"}">${esc(p.supplier)}</span>`:""}</li>`).join("")}</ul>
-  ${hits.length||bad.length?`<div class="row">${hits.length?`<span class="stockline">Есть на складе: ${hits.length}</span>`:""}${bad.length?`<span class="refuse">Отказ: ${esc(bad.map(p=>p.name).join(", "))}</span>`:""}</div>`:""}</button>`;
+  ${hits.length||bad.length?`<div class="row">${hits.length?`<span class="stockline">Есть на складе: ${hits.length}</span>`:""}${bad.length?`<span class="refuse">Отказ: ${esc(bad.map(p=>p.name).join(", "))}</span>`:""}</div>`:""}${etaLine(o)}</button>`;
 }
 
 function vClients(){
@@ -1876,7 +1923,7 @@ function partRowHtml(p,i,mode){
     <input type="text" class="row-brand" data-k="brand" data-filter="brand" placeholder="Фирма" value="${esc(p.brand)}" aria-label="Фирма">
     <div class="row-article-wrap"><input type="text" class="row-article mono-in ${p.pl?PL_CLASS[p.pl]:""}" data-k="article" data-filter="latup" placeholder="Артикул" value="${esc(p.article)}" aria-label="Артикул" title="${p.pl?"Профит-Лига: "+PL[p.pl][0]:stock?"Есть на складе":""}">${p.pl==="bad"?'<span class="pl-status-badge">Отказ</span>':""}</div>
     <select class="row-supplier" data-k="supplier" tabindex="-1" aria-label="Поставщик"><option value=""></option>${sups.map(s=>`<option ${p.supplier===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
-    ${supply?`<button type="button" class="row-received-btn ${p.received?"active":""}" data-row="received" tabindex="-1">${p.received?"На складе ✓":"На складе?"}</button><button type="button" class="row-analog-add-btn" data-row="analog" tabindex="-1" title="Добавить аналог — ещё один вариант этой запчасти на выбор">+ аналог</button>`:""}
+    ${supply?`<button type="button" class="row-received-btn row-ico ${p.received?"active":""}" data-row="received" tabindex="-1" aria-pressed="${!!p.received}" title="${p.received?"Пришла, на складе. Нажмите, чтобы снять отметку":"Отметить: пришла на склад"}" aria-label="${p.received?"Пришла, на складе":"Отметить: пришла на склад"}"><svg aria-hidden="true"><use href="#i-recv"/></svg></button><button type="button" class="row-analog-add-btn row-ico" data-row="analog" tabindex="-1" title="Добавить аналог — ещё один вариант этой запчасти на выбор" aria-label="Добавить аналог"><svg aria-hidden="true"><use href="#i-analog"/></svg></button>`:""}
     <button type="button" class="row-remove" data-row="remove" tabindex="-1" aria-label="Удалить строку">×</button>
    </div>${analogBar}</div>`;
 }
@@ -1936,8 +1983,8 @@ function editor(d,mode,orig,opts={}){
    <datalist id="mastersList">${masters.map(m=>`<option value="${esc(m)}">`).join("")}</datalist>
    <div class="repair-section">
     <div class="repair-section-head"><span>Запчасти</span><button type="button" class="row-remove add-row-btn" id="addP" title="Добавить запчасть" aria-label="Добавить запчасть">+</button></div>
-    <div class="part-kit-bar"><select id="kitSel" aria-label="Готовая сборка"></select><button type="button" class="btn ghost sm" id="kitsBtn">Сборки</button></div>
-    ${mode==="queue"?`<p class="sub" style="margin:0">«На складе ✓» с поставщиком означает приход: если артикул уже есть на складе, остаток увеличится при сохранении. Берёте со своей полки — оставьте поставщика пустым.</p>`:""}
+    <div class="part-kit-bar"><select id="kitSel" aria-label="Готовая сборка"></select><button type="button" class="btn ghost sm" id="kitsBtn">Сборки</button><button type="button" class="btn ghost sm" id="kitToTo" hidden title="Перенести масло, фильтры и остальные запчасти в карточку этой машины во вкладке «ТО»">В ТО</button></div>
+    ${mode==="queue"?`<p class="sub" style="margin:0">Иконка <svg class="hint-ico" aria-label="«Пришла на склад»"><use href="#i-recv"/></svg> — запчасть пришла. Если указан поставщик, а такой артикул есть на складе, остаток увеличится при сохранении. Берёте со своей полки — оставьте поставщика пустым.</p>`:""}
     <div class="rows-scroll">${head}<div class="repair-rows" id="pRows"></div></div>
     <div class="repair-sum-row repair-sum-accent"><span>Сумма запчастей</span><strong id="pSum"></strong></div>
     <div class="repair-advance"><button type="button" class="btn ghost sm toggle ${etaOn?"active":""}" id="etaT">Срок поставки запчастей</button><input type="text" class="inp" id="etaIn" name="parts_eta" placeholder="например: 2-3 дня, к среде…" value="${esc(d.parts_eta)}" ${etaOn?"":"hidden"} aria-label="Срок поставки запчастей"></div>
@@ -1952,7 +1999,7 @@ function editor(d,mode,orig,opts={}){
    <div class="repair-total-row"><span>Итоговая сумма</span><strong id="tSum"></strong></div>
    ${F("notes",mode==="repair"?"Рекомендации":"Заметки",d.notes,{type:"textarea",filter:"cap",ph:"Например: заменить тормозную жидкость, проверить сальники…"})}
   </form>`;
-  const foot=`${isNew&&mode==="queue"?"":`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>`}${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><button class="btn" type="button" id="eSave">Сохранить</button>`;
+  const foot=`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><button class="btn" type="button" id="eSave">Сохранить</button>`;
   openLayer({title,sub:mode==="queue"?`<span id="qp">${qPill(d)}</span>`:"",body,foot,wide:true,guard:true,cls:mode==="queue"?"dlg-queue":"",onMount:(el,L)=>{
     const pRows=el.querySelector("#pRows"),wRows=el.querySelector("#wRows"),kitSel=el.querySelector("#kitSel");
     const fillKits=()=>{kitSel.innerHTML=`<option value="">— вставить готовую сборку —</option>${S.kits.map((k,i)=>`<option value="${i}">${esc(k.name)}</option>`).join("")}`};fillKits();L.refresh=fillKits;
@@ -1999,11 +2046,18 @@ function editor(d,mode,orig,opts={}){
     el.querySelector("#etaT").onclick=e=>{etaOn=!etaOn;e.currentTarget.classList.toggle("active",etaOn);const i=el.querySelector("#etaIn");i.hidden=!etaOn;if(!etaOn)i.value="";else i.focus();totals()};
     el.querySelector("#advT").onclick=e=>{advOn=!advOn;e.currentTarget.classList.toggle("active",advOn);const i=el.querySelector("#advIn");i.hidden=!advOn;if(!advOn)i.value="";else i.focus();totals()};
     kitSel.onchange=()=>{const k=S.kits[kitSel.value];kitSel.value="";if(!k)return;sync();
+      if(/(^|[^а-яё])то([^а-яё]|$)|масл/i.test(k.name))el.querySelector("#kitToTo").hidden=false;
       const blank=x=>!x.name&&!x.price&&!x.article;d.parts=d.parts.filter(x=>!blank(x));d.works=d.works.filter(x=>!blank(x));
       (k.parts||[]).forEach(it=>d.parts.push({name:it.name,brand:it.brand||"",article:it.article||"",price:0,qty:"",supplier:"",...(mode==="queue"?{received:false}:{})}));
       (k.works||[]).forEach(w=>d.works.push({name:w.name,price:w.price}));
       if(!d.works.length)d.works.push({name:"",price:""});draw();toast(`Сборка «${k.name}» добавлена`)};
     el.querySelector("#kitsBtn").onclick=kitsList;
+    /* сборка ТО: запчасти переносим в карточку этой машины во вкладке «ТО», сохраняет человек */
+    el.querySelector("#kitToTo").onclick=()=>{sync();
+      const car=mode==="queue"?d:client(d.client_id)||{},make=(car.car_make||"").trim(),model=(car.car_model||"").trim();
+      if(!make){toast("Сначала укажите марку машины",1);return}
+      const same=t=>norm(t.car_make)===norm(make)&&norm(t.car_model||"")===norm(model),t=S.to.find(same);
+      toForm(t||null,toPreset(shown(d.parts),t,{car_make:make,car_model:model,tag:car.tag||""}))};
     const pick=el.querySelector("#f-pick");if(pick)pick.onchange=()=>{const x=client(pick.value);if(!x)return;["name","phone","car_make","car_model","plate","tag","vin"].forEach(k=>{el.querySelector("#f-"+k).value=x[k]||""});totals()};
     const valid=()=>{sync();if(mode==="queue"&&!anyData(d.name,digits(d.phone).length>1&&d.phone,d.car_make,d.car_model,d.plate,d.vin,d.tag)){toast("В «Данные клиента и автомобиля» впишите хотя бы одно: телефон, машину, номер, VIN, тег или имя",1);el.querySelector("details.acc").open=true;return false}
       ["title","master","notes"].forEach(k=>{if(d[k])d[k]=d[k].trim()});
@@ -2033,11 +2087,10 @@ function editor(d,mode,orig,opts={}){
     const snap=()=>{sync();return JSON.stringify(cleaned())};
     let saved=snap();L.guard=()=>snap()!==saved;
     el.querySelector("#eSave").onclick=()=>{if(!valid())return;store();
-      if(mode==="queue"){closeTop(true);commit();toast("Заказ сохранён"+stockMsg);return}
-      /* запись ремонта остаётся открытой, следующее сохранение обновит её же */
-      saved=snap();el.querySelector(".dlg-h h3").textContent="Запись ремонта";
-      el.querySelector("#eDel").hidden=el.querySelector("#eToQ").hidden=false;
-      commit();toast("Запись ремонта сохранена"+stockMsg)};
+      /* окно остаётся открытым, следующее сохранение обновит ту же запись */
+      saved=snap();el.querySelector(".dlg-h h3").textContent=mode==="queue"?"Заказ":"Запись ремонта";
+      ["#eDel","#eToQ"].forEach(s=>{const b=el.querySelector(s);if(b)b.hidden=false});
+      commit();toast((mode==="queue"?"Заказ сохранён":"Запись ремонта сохранена")+stockMsg)};
     el.querySelector("#eDoc").onclick=()=>{if(!valid())return;const x=cleaned();orderDoc(x,mode,{onReport:(date,finals)=>{store();addToReport(orig,mode,date,finals)}})};
     const del=el.querySelector("#eDel");if(del)del.onclick=()=>mode==="repair"
       ?confirmRelease("Удалить эту запись ремонта из истории клиента?","Удалить",orig,()=>{const t=orig.stock_use&&S.repairs.find(x=>x!==orig&&x.job&&x.job===orig.job&&!x.stock_use);if(t)t.stock_use=orig.stock_use;S.repairs=S.repairs.filter(x=>x!==orig);closeTop(true);commit()},"Запись удалена")
@@ -2415,16 +2468,21 @@ async function renderOrderToCanvas(order,isReportView,palette){
       const meta=itemMeta(it),priceText=fmtRange(Number(it.price)||0,priceMax(it)),leftX=pad+indent,rightX=width-pad-indent,lineW=contentW-indent*2,nameColor=muted?C.textMuted:C.text;
       const sup=isReportView&&it.supplier?it.supplier:"";
       const suffix=[[meta,sup].filter(Boolean).join(", "),muted?"аналог":""].filter(Boolean).join(" · "),hasSuffix=!!suffix;
-      ctx.font=`16px ${ORDER_IMG.fontBody}`;const priceW=ctx.measureText(priceText).width,availW=lineW-priceW-12,nameW=ctx.measureText(it.name).width,metaText=hasSuffix?` (${suffix})`:"";
-      ctx.font=`14px ${ORDER_IMG.fontBody}`;const metaW=hasSuffix?ctx.measureText(metaText).width:0;
-      if(!hasSuffix||nameW+metaW<=availW){
-        ctx.font=`16px ${ORDER_IMG.fontBody}`;ctx.fillStyle=nameColor;ctx.textAlign="left";ctx.fillText(it.name,leftX,y);
-        if(hasSuffix){ctx.font=`14px ${ORDER_IMG.fontBody}`;ctx.fillStyle=C.textMuted;ctx.fillText(metaText,leftX+nameW,y)}
-        ctx.font=`16px ${ORDER_IMG.fontBody}`;ctx.fillStyle=nameColor;ctx.textAlign="right";ctx.fillText(priceText,rightX,y);ctx.textAlign="left";y+=20;
+      const metaText=hasSuffix?` (${suffix})`:"";
+      /* сначала пробуем уместить позицию в одну строку, понемногу уменьшая шрифт */
+      let nf=16,mf=14,nameW,metaW,availW;
+      const measure=()=>{ctx.font=`${nf}px ${ORDER_IMG.fontBody}`;availW=lineW-ctx.measureText(priceText).width-12;nameW=ctx.measureText(it.name).width;ctx.font=`${mf}px ${ORDER_IMG.fontBody}`;metaW=hasSuffix?ctx.measureText(metaText).width:0;return nameW+metaW<=availW};
+      while(!measure()&&nf>13){nf--;if(mf>12)mf--}
+      if(nameW+metaW<=availW){
+        ctx.font=`${nf}px ${ORDER_IMG.fontBody}`;ctx.fillStyle=nameColor;ctx.textAlign="left";ctx.fillText(it.name,leftX,y);
+        if(hasSuffix){ctx.font=`${mf}px ${ORDER_IMG.fontBody}`;ctx.fillStyle=C.textMuted;ctx.fillText(metaText,leftX+nameW,y)}
+        ctx.font=`${nf}px ${ORDER_IMG.fontBody}`;ctx.fillStyle=nameColor;ctx.textAlign="right";ctx.fillText(priceText,rightX,y);ctx.textAlign="left";y+=20;
       }else{
-        ctx.font=`16px ${ORDER_IMG.fontBody}`;const nameLines=wrapCanvasText(ctx,it.name,availW);ctx.fillStyle=nameColor;ctx.textAlign="left";ctx.fillText(nameLines[0],leftX,y);ctx.textAlign="right";ctx.fillText(priceText,rightX,y);ctx.textAlign="left";y+=20;
+        /* не влезло: название переносим, а фирму и артикул пишем ниже — в скобках, как в одной строке */
+        nf=16;ctx.font=`${nf}px ${ORDER_IMG.fontBody}`;availW=lineW-ctx.measureText(priceText).width-12;
+        const nameLines=wrapCanvasText(ctx,it.name,availW);ctx.fillStyle=nameColor;ctx.textAlign="left";ctx.fillText(nameLines[0],leftX,y);ctx.textAlign="right";ctx.fillText(priceText,rightX,y);ctx.textAlign="left";y+=20;
         for(let i=1;i<nameLines.length;i++){ctx.fillText(nameLines[i],leftX,y);y+=20}
-        ctx.font=`14px ${ORDER_IMG.fontBody}`;ctx.fillStyle=C.textMuted;ctx.fillText(suffix,leftX,y);y+=19;
+        if(hasSuffix){ctx.font=`14px ${ORDER_IMG.fontBody}`;ctx.fillStyle=C.textMuted;wrapCanvasText(ctx,`(${suffix})`,lineW).forEach(l=>{ctx.fillText(l,leftX,y);y+=19})}
       }
     }
     const seenAnalog=new Set();
@@ -2482,7 +2540,7 @@ async function saveFile(el,blob,type,name,okMsg){
 }
 async function shareOrDownload(blob,name,type,el,okMsg){
   const file=new File([blob],name,{type});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Заказ-наряд"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return} /* без подписи: Telegram прислал бы её отдельным сообщением */}catch(e){if(e&&e.name==="AbortError")return}
   await saveFile(el,blob,type,name,okMsg);
 }
 /* если браузер не дал скачать — показываем файл прямо в окне, его можно сохранить вручную */
@@ -2618,8 +2676,26 @@ function whCatsDialog(){
   L.refresh(L);
   L.el.querySelector("#addCat").onclick=()=>{const i=L.el.querySelector("#ncat"),v=i.value.trim();if(!v)return;if(catTaken(v,-1)){toast("Такая категория уже есть",1);return}S.whCats.push(v);i.value="";commit()};
 }
-function toForm(t){
+/* запчасти сборки ТО → поля карточки ТО. Масло, масляный, воздушный и салонный фильтры — в свои поля, остальное — в доп. расходники */
+function toPreset(parts,t,car){
+  const o={},extra=[...(t?.extra_items||[]).map(x=>({...x}))],put=(k,v)=>{if(v&&!o[k])o[k]=v;return!!v};
+  if(!t)Object.assign(o,car);
+  parts.filter(p=>(p.name||"").trim()).forEach(p=>{
+    const n=p.name.toLowerCase(),art=(p.article||"").trim(),br=(p.brand||"").trim();
+    let slot=/фильтр/.test(n)?(/салон|кондиц/.test(n)?"cabin_filter":/воздуш/.test(n)?"air_filter":/масл/.test(n)?"oil_filter":""):/масл/.test(n)?"oil":"";
+    if(slot&&o[slot+"_article"]!==undefined||slot&&o[slot+"_seen"])slot="";
+    if(slot==="oil"){o.oil_seen=1;put("oil_spec",[br,p.name.replace(/^масло\s*/i,"").replace(/,?\s*\d+(?:[.,]\d+)?\s*л(?![а-яё])/i,"").trim()].filter(Boolean).join(" ")||p.name);put("oil_article",art);
+      const v=p.name.match(/(\d+(?:[.,]\d+)?)\s*л(?![а-яё])/i);if(v)put("oil_volume",`${v[1]} л`);return}
+    if(slot){o[slot+"_seen"]=1;put(slot+"_brand",br);put(slot+"_article",art);return}
+    if(!extra.some(x=>art&&artRaw(x.article)===artRaw(art)||!art&&x.name.trim().toLowerCase()===n.trim()))extra.push({name:p.name.trim(),brand:br,article:art});
+  });
+  Object.keys(o).forEach(k=>{if(k.endsWith("_seen"))delete o[k]});
+  o.extra_items=extra;
+  return o;
+}
+function toForm(t,preset){
   const isNew=!t;const d=t?clone(t):{id:null,car_make:"",car_model:"",tag:"",oil_spec:"",oil_volume:"",oil_article:"",oil_filter_brand:"",oil_filter_article:"",air_filter_brand:"",air_filter_article:"",cabin_filter_brand:"",cabin_filter_article:"",extra_items:[],notes:""};
+  if(preset)Object.assign(d,preset);
   d.extra_items=d.extra_items||[];
   const opts=[["","— ввести вручную —"],...S.clients.filter(c=>carLine(c)).map(c=>[c.id,`${c.name} — ${carLine(c)}`])];
   openLayer({title:isNew?"Новая машина":"Марка / модель",guard:true,body:`<form class="repair-form" onsubmit="return false">
@@ -2805,7 +2881,8 @@ function search(q){
   const qu=S.queue.filter(o=>norm(o.name+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).slice(0,3);
   const ar=S.queueArchive.filter(o=>norm(o.name+digits(o.phone||"")+carLine(o)+o.plate+o.vin+o.tag+o.title+o.parts.map(p=>p.article).join("")).includes(q)).reverse().slice(0,3);
   const wh=S.warehouse.filter(s=>norm(s.name+s.article+s.brand).includes(q)).slice(0,3);
-  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}"><span><b>${esc(cTitle(c))}</b><br><span class="sub">${carHtml(c)}</span></span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}"><span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
+  const vinHit=v=>q.length>=4&&!!v&&norm(v).includes(q);
+  box.innerHTML=cl.map(c=>`<button type="button" data-act="client" data-id="${c.id}"><span><b>${esc(cTitle(c))}</b><br><span class="sub">${carHtml(c)}</span>${vinHit(c.vin)?`<br><span class="sub vin">VIN ${esc(c.vin)}</span>`:""}</span><span class="k">клиент</span></button>`).join("")+qu.map(o=>`<button type="button" data-act="queue" data-id="${o.id}">${qPill(o)}<span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name)}</span></span><span class="k">заказ</span></button>`).join("")+ar.map(o=>`<button type="button" data-act="qarch" data-id="${o.id}"><span><b>${esc(o.title||"Заказ")}</b><br><span class="sub">${esc(o.name||"")}</span></span><span class="k">архив</span></button>`).join("")+wh.map(s=>`<button type="button" data-act="wh" data-id="${s.id}"><span class="art instock">${esc(s.article)}</span><span>${esc(s.name)}</span><span class="k">склад · ${s.qty} шт</span></button>`).join("")||`<div class="empty">Ничего не нашли.</div>`;
   box.hidden=false;
 }
 
