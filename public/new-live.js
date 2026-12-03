@@ -666,17 +666,21 @@ const Live = (() => {
         });
         const [st] = await Promise.all([api('GET', '/api/new/state', undefined, 15000), myPrefs]);
         applyState(st);
+        if (window.BOOT) BOOT.st = 'ok';
         break;
       } catch (err) {
         if (err.status === 401) {
           location.replace(ENTER);
           return;
         }
+        if (window.BOOT) BOOT.st = `retry${attempt}`;
         if (attempt < 3 && !err.status) {
           note.innerHTML = '<div class="empty">Связь медленная, пробуем ещё раз…</div>';
           continue;
         }
-        note.innerHTML = `<div class="empty">Не удалось загрузить данные: ${err.name === 'AbortError' ? 'сайт долго не отвечает' : esc(err.message)}.<br><br><button class="btn" type="button" onclick="location.reload()">Повторить</button></div>`;
+        note.innerHTML = `<div class="empty">Не удалось загрузить данные: ${err.name === 'AbortError' ? 'сайт долго не отвечает' : err instanceof TypeError ? 'нет связи с сайтом, проверьте интернет' : esc(err.message)}.<br><br><button class="btn" type="button" onclick="location.reload()">Повторить</button></div>`;
+        // связь появилась — пробуем снова сами
+        window.addEventListener('online', () => location.reload(), { once: true });
         return;
       }
     }
