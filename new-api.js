@@ -943,7 +943,9 @@ function saveWhCats(next, prev) {
   for (const name of want.filter((n) => !have.includes(n))) db.prepare('INSERT INTO warehouse_categories (name) VALUES (?)').run(name);
 }
 
-const SETTING_KEYS = ['plAuto', 'plEvery', 'plNotes', 'stockNotes', 'plLast'];
+const SETTING_KEYS = ['plAuto', 'plEvery', 'plNotes', 'stockNotes', 'plLast', 'docArticles'];
+// Артикулы в заказ-наряде: показывать всегда, только в отчёте или нигде.
+const DOC_ARTICLES = ['all', 'report', 'none'];
 function checkDate(v) {
   const d = new Date(`${v}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) {
@@ -976,6 +978,9 @@ function saveSingle(op, force) {
         db.prepare(
           "INSERT INTO app_settings (key, value) VALUES ('hosting_end', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
         ).run(str(v));
+      } else if (f === 'docArticles') {
+        if (!DOC_ARTICLES.includes(v)) throw new ApiError(400, 'Неизвестный режим артикулов');
+        now[f] = v;
       } else if (SETTING_KEYS.includes(f)) now[f] = v;
     }
     setKv('settings', now);

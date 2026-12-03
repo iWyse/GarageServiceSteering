@@ -913,6 +913,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sorting>.dragging{position:relative;z-index:2;box-shadow:0 6px 18px rgb(0 0 0 / .35);outline:2px solid var(--accent);outline-offset:-1px;border-radius:var(--r);background:var(--surface-2)}
 html.is-sorting,html.is-sorting *{cursor:grabbing!important}
 @media (prefers-reduced-motion:reduce){.sorting>*{transition:none!important}}
+/* запчасти и работы в окне заказа и ремонта: слева полоска с точками — за неё строку можно перетащить */
+.repair-row-part,.work-item{position:relative;padding-left:30px}
+.dlg-queue .repair-row-part{padding-left:32px}
+.repair-rows-header{padding-left:31px}
+.dlg-queue .repair-rows-header{padding-left:33px}
+.row-grip{position:absolute;left:3px;top:4px;bottom:4px;width:22px;height:auto;display:grid;place-items:center;color:var(--muted);cursor:grab;border-radius:6px}
+.row-grip svg{width:16px;height:16px}
+@media (hover:hover){.row-grip:hover{background:var(--surface-2);color:var(--text)}}
 @media (pointer:coarse){.drag{width:32px}
   .grp-order li{grid-template-columns:32px minmax(0,1fr) auto 32px 32px 32px}
   .nav-order li{grid-template-columns:32px 32px 40px minmax(0,1fr) auto 32px 32px}}
@@ -1083,6 +1091,10 @@ button,summary,label,[role=button],[data-act],[data-go],a{-webkit-tap-highlight-
   .dlg-f>#eSave{grid-area:2/2}
   /* новый заказ: удалять нечего, «Сохранить» во всю ширину */
   .dlg-f:not(:has(>#eDel:not([hidden])))>#eSave{grid-area:2/1/auto/-1}
+  /* заказ: «Добавить в список клиентов» слева, «Заказ-наряд» справа — над «Сохранить»; колонки поровну */
+  .dlg-f:has(>#eToC){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .dlg-f>#eToC{grid-area:1/1}
+  .dlg-f:has(>#eToC)>#eDoc{grid-area:1/2}
   /* новая запись ремонта: только две кнопки, они в одном ряду */
   .dlg-f:has(>#eToQ[hidden])>#eSave{grid-area:1/2}
 }
@@ -1694,21 +1706,25 @@ function sortApply(kind,from,to){
   }
   savePrefs();
 }
+/* прокрутка, внутри которой список: окно (заказ, ремонт) или вся страница (настройки) */
+const sortScroller=list=>list.closest(".dlg-b");
+const sortY=d=>d.sc?d.sc.scrollTop:scrollY;
 function sortBegin(d){
-  const list=document.querySelector(`[data-sort="${d.kind}"]`),items=list?sortItems(list):[],el=items[d.from];
+  const list=d.list,items=list?sortItems(list):[],el=items[d.from];
   if(!el||items.length<2){sortDrag=null;return}
-  const X=d.kind==="tab",r=items.map(e=>{const q=e.getBoundingClientRect();return X?{a:q.left,s:q.width}:{a:q.top+scrollY,s:q.height}});
+  const X=d.kind==="tab",r=items.map(e=>{const q=e.getBoundingClientRect();return X?{a:q.left,s:q.width}:{a:q.top+sortY(d),s:q.height}});
   const gap=items.length>1?Math.max(0,r[1].a-r[0].a-r[0].s):0;
   Object.assign(d,{on:true,list,items,el,X,r,gap,to:d.from});
   el.classList.add("dragging");list.classList.add("sorting");document.documentElement.classList.add("is-sorting");
   getSelection()?.removeAllRanges();
   const tick=()=>{if(sortDrag!==d)return;
-    if(!X){const z=70,v=d.y<z?d.y-z:d.y>innerHeight-z?d.y-innerHeight+z:0;if(v){scrollBy({top:Math.max(-14,Math.min(14,v/4)),behavior:"instant"});sortMove(d)}}
+    if(!X){const z=70,b=d.sc?d.sc.getBoundingClientRect():{top:0,bottom:innerHeight},v=d.y<b.top+z?d.y-b.top-z:d.y>b.bottom-z?d.y-b.bottom+z:0;
+      if(v){(d.sc||window).scrollBy({top:Math.max(-14,Math.min(14,v/4)),behavior:"instant"});sortMove(d)}}
     requestAnimationFrame(tick)};
   requestAnimationFrame(tick);
 }
 function sortMove(d){
-  const me=d.r[d.from],last=d.r[d.r.length-1],now=d.X?d.x:d.y+scrollY;
+  const me=d.r[d.from],last=d.r[d.r.length-1],now=d.X?d.x:d.y+sortY(d);
   const off=Math.max(d.r[0].a-me.a,Math.min(last.a+last.s-me.a-me.s,now-d.start)),a=me.a+off,z=a+me.s;
   let to=d.from;
   d.r.forEach((q,i)=>{const mid=q.a+q.s/2;if(i<d.from&&a<mid)to=Math.min(to,i);if(i>d.from&&z>mid)to=Math.max(to,i)});
@@ -1720,6 +1736,7 @@ function sortEnd(ok){
   const d=sortDrag;sortDrag=null;if(!d?.on)return;
   d.el.classList.remove("dragging");d.list.classList.remove("sorting");document.documentElement.classList.remove("is-sorting");
   d.items.forEach(e=>e.style.transform="");
+  if(d.list._onSort){if(ok&&d.to!==d.from)d.list._onSort(d.from,d.to);if(d.dirty)render();return}
   if(ok)sortApply(d.kind,d.from,d.to);
   if(d.dirty||ok&&d.to!==d.from)render();
 }
@@ -1729,7 +1746,8 @@ document.addEventListener("pointerdown",e=>{
   if(e.target.closest("button,input,select,a"))return;
   if(e.pointerType!=="mouse"&&list.dataset.sort!=="tab"&&!e.target.closest(".drag"))return;
   const from=sortItems(list).findIndex(x=>x.contains(e.target));if(from<0)return;
-  sortDrag={kind:list.dataset.sort,from,pid:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,start:list.dataset.sort==="tab"?e.clientX:e.clientY+scrollY};
+  const sc=sortScroller(list);
+  sortDrag={kind:list.dataset.sort,list,sc,from,pid:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,start:list.dataset.sort==="tab"?e.clientX:e.clientY+(sc?sc.scrollTop:scrollY)};
 });
 document.addEventListener("pointermove",e=>{
   const d=sortDrag;if(!d||e.pointerId!==d.pid)return;
@@ -1910,11 +1928,12 @@ function workProblem(w){
 }
 const capFirst=v=>v?v.charAt(0).toUpperCase()+v.slice(1):v;
 
+const ROW_GRIP=`<span class="drag row-grip" title="Перетащить, чтобы поменять порядок" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg></span>`;
 function partRowHtml(p,i,mode){
   const supply=mode==="queue",inc=p.included!==false,stock=supply&&inStock(p.article);
   const so=supList(),sups=[...so,...(p.supplier&&!so.includes(p.supplier)?[p.supplier]:[])];
   const analogBar=p.analogGroup?`<div class="repair-row-analog-bar"><button type="button" class="row-analog-main-btn ${p.analogSelected?"active":""}" data-row="main" tabindex="-1">${p.analogSelected?"Основной вариант ✓":"Сделать основным"}</button><button type="button" class="row-analog-ungroup-btn" data-row="ungroup" tabindex="-1">Убрать из аналогов</button></div>`:"";
-  return`<div class="repair-row repair-row-part ${inc?"":"repair-row-excluded"} ${p.analogGroup?"repair-row-analog":""} ${stock?"row-in-stock":""}" data-i="${i}">
+  return`<div class="repair-row repair-row-part ${inc?"":"repair-row-excluded"} ${p.analogGroup?"repair-row-analog":""} ${stock?"row-in-stock":""}" data-i="${i}">${ROW_GRIP}
    <div class="repair-row-line1 ${supply?"repair-row-line1-supply":""}">
     <input type="checkbox" class="row-include" data-k="included" ${inc?"checked":""} tabindex="-1" title="Включить в заказ-наряд и сумму" aria-label="Включить в заказ-наряд и сумму">
     <input type="text" class="row-name" data-k="name" data-filter="cap" placeholder="Название" value="${esc(p.name)}" aria-label="Название">
@@ -1929,7 +1948,7 @@ function partRowHtml(p,i,mode){
 }
 function workRowHtml(w,i,mode){
   const inc=w.included!==false,own=mode==="repair",range=w.price_max!==undefined,split=own&&isSplit(w);
-  return`<div class="work-item ${inc?"":"repair-row-excluded"}" data-i="${i}"><div class="work-line ${own?"with-master":""}">
+  return`<div class="work-item ${inc?"":"repair-row-excluded"}" data-i="${i}">${ROW_GRIP}<div class="work-line ${own?"with-master":""}">
    <input type="checkbox" class="row-include" data-k="included" ${inc?"checked":""} tabindex="-1" title="Включить в заказ-наряд и сумму" aria-label="Включить в заказ-наряд и сумму">
    <input type="text" class="row-name" data-k="name" data-filter="cap" placeholder="Название" value="${esc(w.name)}" aria-label="Работа">
    <div class="work-price ${range?"range":""}"><input type="number" class="row-price mono-in" data-k="price" placeholder="${range?"От":"Цена"}" min="0" step="0.01" value="${esc(w.price??"")}" aria-label="${range?"Минимальная цена":"Цена"}">${range?`<span aria-hidden="true">–</span><input type="number" class="row-price mono-in" data-k="price_max" placeholder="До" min="0" step="0.01" value="${esc(w.price_max??"")}" aria-label="Максимальная цена">`:""}</div>
@@ -1985,13 +2004,13 @@ function editor(d,mode,orig,opts={}){
     <div class="repair-section-head"><span>Запчасти</span><button type="button" class="row-remove add-row-btn" id="addP" title="Добавить запчасть" aria-label="Добавить запчасть">+</button></div>
     <div class="part-kit-bar"><select id="kitSel" aria-label="Готовая сборка"></select><button type="button" class="btn ghost sm" id="kitsBtn">Сборки</button><button type="button" class="btn ghost sm" id="kitToTo" hidden title="Перенести масло, фильтры и остальные запчасти в карточку этой машины во вкладке «ТО»">В ТО</button></div>
     ${mode==="queue"?`<p class="sub" style="margin:0">Иконка <svg class="hint-ico" aria-label="«Пришла на склад»"><use href="#i-recv"/></svg> — запчасть пришла. Если указан поставщик, а такой артикул есть на складе, остаток увеличится при сохранении. Берёте со своей полки — оставьте поставщика пустым.</p>`:""}
-    <div class="rows-scroll">${head}<div class="repair-rows" id="pRows"></div></div>
+    <div class="rows-scroll">${head}<div class="repair-rows" id="pRows" data-sort="parts"></div></div>
     <div class="repair-sum-row repair-sum-accent"><span>Сумма запчастей</span><strong id="pSum"></strong></div>
     <div class="repair-advance"><button type="button" class="btn ghost sm toggle ${etaOn?"active":""}" id="etaT">Срок поставки запчастей</button><input type="text" class="inp" id="etaIn" name="parts_eta" placeholder="например: 2-3 дня, к среде…" value="${esc(d.parts_eta)}" ${etaOn?"":"hidden"} aria-label="Срок поставки запчастей"></div>
    </div>
    <div class="repair-section">
     <div class="repair-section-head"><span>Выполненные работы</span><button type="button" class="row-remove add-row-btn" id="addW" title="Добавить работу" aria-label="Добавить работу">+</button></div>
-    <div class="repair-rows" id="wRows"></div>
+    <div class="repair-rows" id="wRows" data-sort="works"></div>
     <div class="repair-sum-row repair-sum-accent"><span>Сумма работ</span><strong id="wSum"></strong></div>
    </div>
    <div class="repair-advance"><button type="button" class="btn ghost sm toggle ${advOn?"active":""}" id="advT">Аванс</button><input type="number" class="inp mono-in" id="advIn" name="advance" min="0" step="0.01" placeholder="Сумма аванса" value="${advOn?esc(d.advance):""}" ${advOn?"":"hidden"} aria-label="Сумма аванса"></div>
@@ -1999,7 +2018,7 @@ function editor(d,mode,orig,opts={}){
    <div class="repair-total-row"><span>Итоговая сумма</span><strong id="tSum"></strong></div>
    ${F("notes",mode==="repair"?"Рекомендации":"Заметки",d.notes,{type:"textarea",filter:"cap",ph:"Например: заменить тормозную жидкость, проверить сальники…"})}
   </form>`;
-  const foot=`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><button class="btn" type="button" id="eSave">Сохранить</button>`;
+  const foot=`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><span class="grow"></span><button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:`<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button>`}<button class="btn" type="button" id="eSave">Сохранить</button>`;
   openLayer({title,sub:mode==="queue"?`<span id="qp">${qPill(d)}</span>`:"",body,foot,wide:true,guard:true,cls:mode==="queue"?"dlg-queue":"",onMount:(el,L)=>{
     const pRows=el.querySelector("#pRows"),wRows=el.querySelector("#wRows"),kitSel=el.querySelector("#kitSel");
     const fillKits=()=>{kitSel.innerHTML=`<option value="">— вставить готовую сборку —</option>${S.kits.map((k,i)=>`<option value="${i}">${esc(k.name)}</option>`).join("")}`};fillKits();L.refresh=fillKits;
@@ -2010,6 +2029,9 @@ function editor(d,mode,orig,opts={}){
       el.querySelector("#tSum").textContent=fmtRange(Math.max(0,ps+ws-a),Math.max(0,ps+wm-a));const qp=el.querySelector("#qp");if(qp)qp.innerHTML=qPill(d)};
     const draw=()=>{pRows.innerHTML=d.parts.map((p,i)=>partRowHtml(p,i,mode)).join("");wRows.innerHTML=d.works.map((w,i)=>workRowHtml(w,i,mode)).join("");d.works.forEach((w,i)=>refreshSplit(wRows.querySelector(`.work-item[data-i="${i}"]`),w));totals()};
     draw();
+    /* порядок строк: перетаскивание (общий механизм ниже, у sortDrag) */
+    const moveRow=list=>(from,to)=>{list.splice(to,0,list.splice(from,1)[0]);draw();totals()};
+    pRows._onSort=moveRow(d.parts);wRows._onSort=moveRow(d.works);
     const onInput=(e,list,isPart)=>{const row=e.target.closest("[data-i]");if(!row)return;const it=list[+row.dataset.i],k=e.target.dataset.k;if(!it||!k)return;
       if(e.target.type==="checkbox"){it.included=e.target.checked;row.classList.toggle("repair-row-excluded",!e.target.checked)}
       else it[k]=e.target.type==="number"?(e.target.value===""?"":+e.target.value):e.target.value;
@@ -2538,9 +2560,10 @@ async function saveFile(el,blob,type,name,okMsg){
   if(window.top===window){downloadBlob(blob,name);toast(okMsg);return}
   showFallback(el,blob,type,name);toast("Скачивание здесь недоступно — файл показан ниже",1);
 }
-async function shareOrDownload(blob,name,type,el,okMsg){
-  const file=new File([blob],name,{type});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return} /* без подписи: Telegram прислал бы её отдельным сообщением */}catch(e){if(e&&e.name==="AbortError")return}
+/* text — только телефон клиента (если есть): придёт вместе с файлом, его можно скопировать или нажать, чтобы позвонить */
+async function shareOrDownload(blob,name,type,el,okMsg,text){
+  const file=new File([blob],name,{type}),data=text?{files:[file],text}:{files:[file]};
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share(navigator.canShare(data)?data:{files:[file]});return}}catch(e){if(e&&e.name==="AbortError")return}
   await saveFile(el,blob,type,name,okMsg);
 }
 /* если браузер не дал скачать — показываем файл прямо в окне, его можно сохранить вручную */
@@ -2565,8 +2588,13 @@ function usePanel(d){
    ${pl.rows.map(r=>`<div class="use-row"><span>${esc(r.name)} <span class="art">${esc(r.article)}</span></span><span class="num nw">${r.take?`−${r.take}, останется ${r.left}`:""}${r.short?`${r.take?" · ":""}<b class="qty-zero">не хватает ${r.short}</b>`:""}</span></div>`).join("")}
    ${!pl.rows.length&&!used.length?`<span class="sub">Совпадений по артикулам нет — со склада ничего не спишется.</span>`:""}</div>`;
 }
+/* артикулы в заказ-наряде: показывать всегда, только в отчёте или нигде (общая настройка для всех аккаунтов) */
+const ART_MODES=[["all","Показывать"],["report","Только в отчёте"],["none","Не показывать"]];
+const artMode=()=>ART_MODES.some(x=>x[0]===S.settings?.docArticles)?S.settings.docArticles:"all";
 function orderDoc(d,mode,{showSupplier=false,onReport,toHistory}={}){
-  const o=orderData(d,mode),html=orderHtml(o,showSupplier);
+  const o=orderData(d,mode),am=artMode();
+  if(am==="none"||am==="report"&&!showSupplier)o.parts=o.parts.map(p=>({...p,article:""}));
+  const html=orderHtml(o,showSupplier);
   const already=mode==="repair"&&d.in_report&&!d.report_hidden;
   openLayer({title:"Заказ-наряд",body:`<div class="order-doc">${html}</div><div id="imgOut"></div>`,
    foot:`<div class="order-actions">
@@ -2588,9 +2616,9 @@ function orderDoc(d,mode,{showSupplier=false,onReport,toHistory}={}){
     el.querySelector("#oFile").onclick=e=>busy(e.currentTarget,async()=>{
       const blob=await canvasBlob(await renderOrderToCanvas(o,showSupplier));await saveFile(el,blob,"image/png",fileName(o,"png"),"Картинка сохранена файлом")});
     el.querySelector("#oA4").onclick=e=>busy(e.currentTarget,async()=>{
-      const blob=await orderPdf(o,showSupplier);await shareOrDownload(blob,fileName(o,"pdf"),"application/pdf",el,"A4 (PDF) сохранён — его можно отправить в Telegram как файл")});
+      const blob=await orderPdf(o,showSupplier);await shareOrDownload(blob,fileName(o,"pdf"),"application/pdf",el,"A4 (PDF) сохранён — его можно отправить в Telegram как файл",telOf(o.phone))});
     el.querySelector("#oShare").onclick=e=>busy(e.currentTarget,async()=>{
-      const blob=await canvasBlob(await renderOrderToCanvas(o,showSupplier));await shareOrDownload(blob,fileName(o,"png"),"image/png",el,"Картинка сохранена файлом — отправьте её в Telegram как файл, без сжатия")});
+      const blob=await canvasBlob(await renderOrderToCanvas(o,showSupplier));await shareOrDownload(blob,fileName(o,"png"),"image/png",el,"Картинка сохранена файлом — отправьте её в Telegram как файл, без сжатия",telOf(o.phone))});
     const rt=el.querySelector("#oRepT");if(rt)rt.onclick=()=>{const p=el.querySelector("#oRepP");p.hidden=!p.hidden};
     const rb=el.querySelector("#oRep");if(rb)rb.onclick=()=>{const v=el.querySelector("#rDate").value;if(!v){toast("Укажите дату",1);return}
       const ins=[...el.querySelectorAll("[data-final]")],empty=ins.find(x=>x.value===""||!(+x.value>=0));
@@ -3175,6 +3203,11 @@ function vSettings(){
     ${listEditor("workers","Имя работника")}
   </section>
   <section class="panel set">
+    <h2>Заказ-наряд</h2>
+    <div class="set-line"><span>Артикулы запчастей</span><select class="sel" id="docArtIn" aria-label="Артикулы запчастей в заказ-наряде">${ART_MODES.map(([v,n])=>`<option value="${v}" ${artMode()===v?"selected":""}>${n}</option>`).join("")}</select></div>
+    <p class="sub">Настройка общая для всех аккаунтов. «Только в отчёте» — клиент артикулов не видит: их нет в картинке и PDF из заказа и записи ремонта, но они есть в заказ-наряде, открытом из «Отчёта».</p>
+  </section>
+  <section class="panel set">
     <h2>Профит-Лига и склад</h2>
     <label class="switch"><input type="checkbox" id="plAutoIn" ${st.plAuto?"checked":""}><span></span>Проверять приход запчастей автоматически</label>
     <div class="set-line"><span>Как часто</span><select class="sel" id="plEveryIn" ${st.plAuto?"":"disabled"}>${[[15,"каждые 15 минут"],[30,"каждые 30 минут"],[60,"каждый час"],[180,"каждые 3 часа"],[360,"каждые 6 часов"]].map(([v,n])=>`<option value="${v}" ${st.plEvery==v?"selected":""}>${n}</option>`).join("")}</select></div>
@@ -3258,6 +3291,7 @@ document.addEventListener("change",e=>{
     const l=hostingLeft();$("#hostingLeft").innerHTML=l.html;$("#hostingCard").classList.toggle("warn",l.warn);toast("Дата окончания оплаты сохранена")}
   if(e.target.id==="plAutoIn"){S.settings.plAuto=e.target.checked;if(S.settings.plAuto)S.settings.plLast=Date.now();commit();toast(S.settings.plAuto?"Автопроверка включена":"Автопроверка выключена")}
   if(e.target.id==="plEveryIn"){S.settings.plEvery=+e.target.value;commit()}
+  if(e.target.id==="docArtIn"){S.settings.docArticles=e.target.value;commit();toast("Артикулы в заказ-наряде: "+ART_MODES.find(x=>x[0]===e.target.value)[1].toLowerCase())}
   if(e.target.id==="stockNotesIn"){S.settings.stockNotes=e.target.checked;commit()}
   if(e.target.id==="plNotesIn"){S.settings.plNotes=e.target.checked;commit()}
 });
