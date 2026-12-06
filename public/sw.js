@@ -2,10 +2,12 @@
    Страница и скрипты всегда берутся с сервера. Только если сеть не ответила за несколько секунд
    (или её нет), открывается последняя сохранённая копия — вместо чёрного экрана.
    Данные (/api/...) сюда не попадают и никогда не сохраняются: они всегда идут с сервера. */
-const CACHE = 'gur-shell-1';
+const CACHE = 'gur-shell-2';
 const PAGE_WAIT = 4000; // сколько ждём страницу, мс
 const FILE_WAIT = 6000; // сколько ждём скрипт или значок, мс
-const FILES = ['/new-live.js', '/car-logos.js', '/favicon.svg', '/icon-192.png', '/apple-touch-icon.png'];
+const FILES = ['/new-live.js', '/favicon.svg', '/icon-192.png', '/apple-touch-icon.png'];
+// Значки марок (1,4 МБ) меняются только с новым ?v=…: держим копию и больше не скачиваем.
+const LOGOS = '/car-logos.js';
 let fellBack = 0; // когда последний раз открыли сохранённую страницу
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -34,6 +36,22 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  if (url.pathname === LOGOS) {
+    e.respondWith(
+      (async () => {
+        const saved = await caches.match(req.url);
+        if (saved) return saved;
+        const res = await fetch(req);
+        if (res.ok) {
+          const c = await caches.open(CACHE);
+          for (const k of await c.keys()) if (new URL(k.url).pathname === LOGOS) await c.delete(k); // старая версия значков
+          await c.put(req.url, res.clone());
+        }
+        return res;
+      })()
+    );
+    return;
+  }
   const page = req.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/new.html');
   const file = FILES.includes(url.pathname);
   if (!page && !file) return; // /api, /old, вход, фото — как обычно, без копии

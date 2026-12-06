@@ -1247,8 +1247,6 @@ input,textarea,select,[contenteditable]{caret-color:auto}
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Разделы"></nav>
 <div id="layers"></div>
-<!-- большой файл: страница его не ждёт, значки появятся, когда он загрузится -->
-<script async src="car-logos.js?v=0dc0148753" onload="window.logosReady&&logosReady()"></script>
 <script src="new-live.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 <script>
@@ -2041,7 +2039,7 @@ function editor(d,mode,orig,opts={}){
    <div class="repair-total-row"><span>Итоговая сумма</span><strong id="tSum"></strong></div>
    ${F("notes",mode==="repair"?"Рекомендации":"Заметки",d.notes,{type:"textarea",filter:"cap",ph:"Например: заменить тормозную жидкость, проверить сальники…"})}
   </form>`;
-  const foot=`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><span class="grow"></span><button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:`<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button>`}<button class="btn" type="button" id="eSave">Сохранить</button>`;
+  const foot=`<button class="btn danger" type="button" id="eDel" ${isNew?"hidden":""}>Удалить</button>${mode==="repair"?`<button class="btn ghost" type="button" id="eToQ" ${isNew?"hidden":""}>Перенести в заказы</button>`:""}${mode==="queue"?`<button class="btn ghost" type="button" id="eToC">Добавить в список клиентов</button>`:""}<span class="grow"></span><button type="button" class="btn ghost" id="eDoc">Заказ-наряд</button><button class="btn" type="button" id="eSave">Сохранить</button>`;
   openLayer({title,sub:mode==="queue"?`<span id="qp">${qPill(d)}</span>`:"",body,foot,wide:true,guard:true,cls:mode==="queue"?"dlg-queue":"",onMount:(el,L)=>{
     const pRows=el.querySelector("#pRows"),wRows=el.querySelector("#wRows"),kitSel=el.querySelector("#kitSel");
     const fillKits=()=>{kitSel.innerHTML=`<option value="">— вставить готовую сборку —</option>${S.kits.map((k,i)=>`<option value="${i}">${esc(k.name)}</option>`).join("")}`};fillKits();L.refresh=fillKits;
@@ -3330,6 +3328,9 @@ const tick=()=>{const d=new Date();$("#clkT").textContent=`${pad2(d.getHours())}
 BOOT.st="main";
 try{applyPrefs();renderNav()}catch(e){BOOT.err=BOOT.err||String(e&&e.message).slice(0,120)}
 BOOT.st="start";document.getElementById("boot")?.remove();Live.start();
+/* значки марок — большой файл (1,4 МБ): грузим его только после данных, чтобы на слабой сети он не отнимал у них скорость */
+function loadLogos(){if(logosDone||document.getElementById("logosJs"))return;const s=document.createElement("script");s.id="logosJs";s.async=true;s.src="car-logos.js?v=0dc0148753";s.onload=()=>logosReady();document.head.appendChild(s)}
+(function waitData(){if(window.BOOT&&BOOT.st==="ok")loadLogos();else setTimeout(waitData,300)})();
 /* сохранённая копия приложения: при плохой сети открывается она, а не чёрный экран (см. sw.js) */
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 </script>

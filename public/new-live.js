@@ -658,13 +658,13 @@ const Live = (() => {
     const note = document.querySelector('#view');
     note.innerHTML = '<div class="empty">Загружаем данные…</div>';
     // На телефоне запрос иногда теряется в пути и страница ждала бы его вечно:
-    // ждём не дольше 15 секунд и пробуем ещё раз, всего до трёх попыток.
+    // ждём не дольше 30 секунд (на слабой сети база идёт долго — не обрываем её раньше) и пробуем ещё раз, до трёх попыток.
     for (let attempt = 1; ; attempt++) {
       try {
         const myPrefs = loadPrefs(true).catch((err) => {
           if (err.status === 401) throw err;
         });
-        const [st] = await Promise.all([api('GET', '/api/new/state', undefined, 15000), myPrefs]);
+        const [st] = await Promise.all([api('GET', '/api/new/state', undefined, 30000), myPrefs]);
         applyState(st);
         if (window.BOOT) BOOT.st = 'ok';
         break;
